@@ -1,0 +1,2407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Monthly apparel business income processor with .docx auto-import, Year/Month archive, live payroll & Excel export, analytics charts, and mobile portrait statement images." />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Crect x='9' y='7' width='14' height='18' rx='2' fill='none' stroke='%23ffffff' stroke-width='2'/%3E%3Cline x1='12' y1='11' x2='20' y2='11' stroke='%2338bdf8' stroke-width='2'/%3E%3Ccircle cx='13' cy='16' r='1.2' fill='%23ffffff'/%3E%3Ccircle cx='16' cy='16' r='1.2' fill='%23ffffff'/%3E%3Ccircle cx='19' cy='16' r='1.2' fill='%23ffffff'/%3E%3Ccircle cx='13' cy='20' r='1.2' fill='%23ffffff'/%3E%3Ccircle cx='16' cy='20' r='1.2' fill='%23ffffff'/%3E%3Ccircle cx='19' cy='20' r='1.2' fill='%2334d399'/%3E%3C/svg%3E" />
+  <title>Monthly Income Processor</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root { color-scheme: light; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    .font-mono-num {
+      font-variant-numeric: tabular-nums;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    .nav-tab {
+      position: relative;
+      color: #64748b;
+      transition: color 0.15s ease, background-color 0.15s ease;
+    }
+    .nav-tab:hover { color: #0f172a; background: #f1f5f9; }
+    .nav-tab.active { color: #0f172a; background: #f1f5f9; font-weight: 600; }
+    .nav-tab.active::after {
+      content: "";
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: -9px;
+      height: 2px;
+      border-radius: 9999px;
+      background: #0f172a;
+    }
+
+    .table-row-unpaid { background-color: #fef2f2; color: #991b1b; }
+    .table-row-unpaid:hover { background-color: #fee2e2; }
+    .table-row-selected {
+      background-color: #eff6ff !important;
+      box-shadow: inset 3px 0 0 #2563eb;
+    }
+    .drop-active {
+      border-color: #2563eb !important;
+      background-color: #eff6ff !important;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; }
+      .shadow-sm, .shadow-md, .shadow-lg, .shadow-xl { box-shadow: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- SINGLE CLEAN HEADER -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+
+      <!-- Brand + Editable Month Pill -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="calculator" class="w-4 h-4"></i>
+        </div>
+        <div class="flex items-center gap-2.5 min-w-0">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-900 truncate hidden sm:block">Income Processor</h1>
+          <span class="hidden sm:inline text-slate-300">/</span>
+          <label class="sr-only" for="month-label-input">Month and Year</label>
+          <input id="month-label-input" type="text" placeholder="Month YYYY"
+            class="bg-slate-100 hover:bg-slate-200/70 focus:bg-white border border-transparent focus:border-slate-300 rounded-lg px-2.5 py-1 text-xs sm:text-sm font-semibold text-slate-900 w-32 sm:w-36 focus:outline-none transition" />
+        </div>
+      </div>
+
+      <!-- Center Tabs -->
+      <nav class="hidden md:flex items-center gap-1" aria-label="Main navigation">
+        <button type="button" data-tab="orders" class="nav-tab active px-3.5 py-1.5 rounded-lg text-sm flex items-center gap-1.5">
+          <span>Orders</span>
+        </button>
+        <button type="button" data-tab="costs" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm flex items-center gap-1.5">
+          <span>Costs &amp; Payroll</span>
+        </button>
+        <button type="button" data-tab="analytics" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm flex items-center gap-1.5">
+          <span>Analytics</span>
+        </button>
+        <button type="button" data-tab="report" class="nav-tab px-3.5 py-1.5 rounded-lg text-sm flex items-center gap-1.5">
+          <span>Report</span>
+        </button>
+      </nav>
+
+      <!-- Right Actions (Minimal & Calm) -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-open-archive" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
+          <i data-lucide="folder" class="w-3.5 h-3.5 text-slate-500"></i>
+          <span class="hidden sm:inline">Archive</span>
+          <span id="archive-count-badge" class="text-[10px] font-bold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full">0</span>
+        </button>
+
+        <button id="btn-save-archive" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
+          <i data-lucide="save" class="w-3.5 h-3.5 text-emerald-600"></i>
+          <span class="hidden sm:inline">Save</span>
+        </button>
+
+        <button id="btn-export-xlsx" type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition shadow-sm">
+          <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+          <span>Export Excel</span>
+        </button>
+
+        <!-- Overflow Menu -->
+        <div class="relative">
+          <button id="btn-more-menu" type="button" title="More actions"
+            class="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 flex items-center justify-center transition">
+            <i data-lucide="more-horizontal" class="w-4 h-4"></i>
+          </button>
+          <div id="more-menu" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-xl border border-slate-200 shadow-lg py-1.5 z-50 text-xs">
+            <button type="button" id="menu-undo" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center justify-between text-slate-700 disabled:opacity-40" disabled>
+              <span class="inline-flex items-center gap-2"><i data-lucide="undo-2" class="w-3.5 h-3.5 text-slate-400"></i>Undo</span>
+              <span class="text-[10px] text-slate-400">Ctrl+Z</span>
+            </button>
+            <button type="button" id="menu-redo" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center justify-between text-slate-700 disabled:opacity-40" disabled>
+              <span class="inline-flex items-center gap-2"><i data-lucide="redo-2" class="w-3.5 h-3.5 text-slate-400"></i>Redo</span>
+              <span class="text-[10px] text-slate-400">Ctrl+Y</span>
+            </button>
+            <div class="my-1 border-t border-slate-100"></div>
+            <button type="button" id="menu-import" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700">
+              <i data-lucide="upload" class="w-3.5 h-3.5 text-sky-600"></i>Import .docx / .json...
+            </button>
+            <button type="button" id="menu-settings" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700">
+              <i data-lucide="settings" class="w-3.5 h-3.5 text-slate-500"></i>Prices &amp; Payroll Settings
+            </button>
+            <button type="button" id="menu-split" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700">
+              <i data-lucide="percent" class="w-3.5 h-3.5 text-slate-500"></i>Adjust Profit Split
+            </button>
+            <button type="button" id="menu-share-image" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700 font-medium">
+              <i data-lucide="image" class="w-3.5 h-3.5 text-emerald-600"></i>Boss Statement Image (PNG)
+            </button>
+            <button type="button" id="menu-export-csv" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700">
+              <i data-lucide="download" class="w-3.5 h-3.5 text-slate-500"></i>Export CSV
+            </button>
+            <div class="my-1 border-t border-slate-100"></div>
+            <button type="button" id="menu-sample" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5 text-violet-500"></i>Load June 2026 Sample
+            </button>
+            <button type="button" id="menu-clear" class="w-full px-3.5 py-2 text-left hover:bg-rose-50 flex items-center gap-2 text-rose-600 font-medium">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>Clear Workspace
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Tab Bar -->
+    <div class="md:hidden border-t border-slate-100 px-3 py-1.5 flex items-center gap-1 overflow-x-auto bg-white">
+      <button type="button" data-tab="orders" class="nav-tab-mob px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white whitespace-nowrap">Orders</button>
+      <button type="button" data-tab="costs" class="nav-tab-mob px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 whitespace-nowrap">Costs &amp; Payroll</button>
+      <button type="button" data-tab="analytics" class="nav-tab-mob px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 whitespace-nowrap">Analytics</button>
+      <button type="button" data-tab="report" class="nav-tab-mob px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 whitespace-nowrap">Report</button>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
+
+    <!-- AIRY KPI SUMMARY STRIP -->
+    <section id="kpi-strip" class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+      <div class="bg-white border border-slate-200/90 rounded-2xl p-4">
+        <div class="text-[11px] font-medium text-slate-500">Billed Qty (Paid)</div>
+        <div id="kpi-qty" class="text-xl sm:text-2xl font-bold text-slate-900 font-mono-num mt-1">0 pcs</div>
+        <div id="kpi-qty-sub" class="text-[11px] text-slate-400 mt-1">0 teams + 0 add'l</div>
+      </div>
+
+      <div class="bg-white border border-slate-200/90 rounded-2xl p-4">
+        <div class="text-[11px] font-medium text-slate-500">Gross Sales</div>
+        <div id="kpi-gross" class="text-xl sm:text-2xl font-bold text-slate-900 font-mono-num mt-1">₱0.00</div>
+        <div id="kpi-gross-sub" class="text-[11px] text-slate-400 mt-1">Teams + Additionals</div>
+      </div>
+
+      <div class="bg-white border border-slate-200/90 rounded-2xl p-4">
+        <div class="text-[11px] font-medium text-slate-500">Total Expenses</div>
+        <div id="kpi-expenses" class="text-xl sm:text-2xl font-bold text-slate-900 font-mono-num mt-1">₱0.00</div>
+        <div id="kpi-expenses-sub" class="text-[11px] text-slate-400 mt-1">Payroll + Mat. + Other</div>
+      </div>
+
+      <div class="bg-white border border-emerald-200 rounded-2xl p-4 bg-gradient-to-br from-emerald-50/60 to-white">
+        <div class="text-[11px] font-medium text-emerald-700">Net Income</div>
+        <div id="kpi-net" class="text-xl sm:text-2xl font-bold text-emerald-700 font-mono-num mt-1">₱0.00</div>
+        <div id="kpi-margin-sub" class="text-[11px] text-emerald-600/80 mt-1">Margin: 0.0%</div>
+      </div>
+
+      <div class="bg-slate-900 text-white rounded-2xl p-4 col-span-2 lg:col-span-1">
+        <div class="flex items-center justify-between text-[11px] font-medium text-slate-400">
+          <span id="kpi-split-label">Split (÷ 2)</span>
+          <button id="btn-split-inline" type="button" class="text-[11px] text-slate-300 hover:text-white underline no-print">Edit</button>
+        </div>
+        <div id="kpi-split" class="text-xl sm:text-2xl font-bold font-mono-num mt-1">₱0.00</div>
+        <div id="kpi-split-sub" class="text-[11px] text-slate-400 mt-1">50% per partner</div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 1: ORDERS (FULL WIDTH, SPACIOUS, ZERO SIDEBAR CLUTTER)          -->
+    <!-- =================================================================== -->
+    <section id="view-orders" class="space-y-4">
+      <div id="dropzone-card" class="bg-white border border-slate-200/90 rounded-2xl shadow-sm overflow-hidden transition">
+
+        <!-- Calm Single Toolbar -->
+        <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
+            <div class="relative flex-1 max-w-xs">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="team-search-input" type="text" placeholder="Search teams..."
+                class="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 transition" />
+            </div>
+
+            <select id="team-filter-select" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:border-slate-400">
+              <option value="all">All Teams</option>
+              <option value="paid">Paid Only</option>
+              <option value="unpaid">Unpaid Only</option>
+              <option value="internal">Internal (₱0)</option>
+              <option value="colored">Colored T-Shirt</option>
+            </select>
+
+            <span id="active-teams-badge" class="text-[11px] font-medium text-slate-500 pl-1">0 Paid</span>
+            <span id="unpaid-teams-badge" class="hidden text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded-full">0 Unpaid</span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button id="btn-toggle-prices" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
+              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-slate-500"></i>
+              <span>Prices</span>
+            </button>
+            <button id="btn-open-import" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
+              <i data-lucide="upload" class="w-3.5 h-3.5 text-sky-600"></i>
+              <span>Import</span>
+            </button>
+            <button id="btn-add-team" type="button"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition shadow-sm">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Add Team</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Expandable Default Prices Drawer (Hidden by Default for Cleanliness) -->
+        <div id="prices-drawer" class="hidden px-5 py-3.5 bg-slate-50/90 border-b border-slate-200">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-2.5">
+            <span class="text-xs font-semibold text-slate-700">Default Unit Prices (₱)</span>
+            <div class="flex items-center gap-2">
+              <label for="global-tshirt-type" class="text-[11px] font-medium text-slate-500">T-Shirt Default:</label>
+              <select id="global-tshirt-type" class="bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs font-semibold text-slate-800 focus:outline-none"></select>
+              <button id="btn-apply-global-prices" type="button" class="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold transition">Apply</button>
+            </div>
+          </div>
+          <div id="global-prices-grid" class="grid grid-cols-3 sm:grid-cols-6 gap-2.5"></div>
+        </div>
+
+        <!-- Full-Width Spacious Table -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px] tracking-wider whitespace-nowrap">
+              <tr>
+                <th class="py-3 px-4 text-left font-semibold">Status</th>
+                <th class="py-3 px-3 text-left font-semibold">Team Name</th>
+                <th class="py-3 px-2.5 text-left font-semibold">T-Shirt Type</th>
+                <th class="py-3 px-2 text-right font-semibold">Jersey</th>
+                <th class="py-3 px-2 text-right font-semibold">T-Shirt</th>
+                <th class="py-3 px-2 text-right font-semibold">Polo</th>
+                <th class="py-3 px-2 text-right font-semibold">Shorts</th>
+                <th class="py-3 px-2 text-right font-semibold">Warmers</th>
+                <th class="py-3 px-2 text-right font-semibold">Banners</th>
+                <th class="py-3 px-2 text-right font-semibold">Free</th>
+                <th class="py-3 px-2 text-right font-semibold">Billed</th>
+                <th class="py-3 px-4 text-right font-semibold">Total</th>
+                <th class="py-3 px-4 text-right font-semibold no-print">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="orders-tbody" class="divide-y divide-slate-100 font-mono-num"></tbody>
+            <tfoot id="orders-tfoot" class="bg-slate-50 border-t border-slate-200 font-bold text-slate-900 font-mono-num"></tfoot>
+          </table>
+        </div>
+
+        <!-- Subtle Footer Hint -->
+        <div class="px-5 py-2.5 border-t border-slate-100 bg-white flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+          <span>Click a status pill or press <kbd class="px-1.5 py-0.5 bg-slate-100 border border-slate-200 rounded text-[10px] text-slate-600">Space</kbd> to toggle Paid/Unpaid &bull; Double-click any row to edit</span>
+          <span>Drop a <strong>.docx</strong> or <strong>.json</strong> file anywhere here to import</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 2: COSTS & PAYROLL (SPACIOUS 2×2 MODULE GRID)                   -->
+    <!-- =================================================================== -->
+    <section id="view-costs" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+        <!-- MODULE 1: ADDITIONALS -->
+        <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                  <i data-lucide="package-plus" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <h2 class="text-sm font-bold text-slate-900">Additionals</h2>
+                  <p class="text-[11px] text-slate-500">Extra pieces added to monthly gross sales &amp; payroll qty</p>
+                </div>
+              </div>
+              <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
+                <i data-lucide="file-up" class="w-3.5 h-3.5 text-amber-600"></i>Import .docx
+                <input id="input-add-docx-costs" type="file" accept=".docx" class="hidden" />
+              </label>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3 items-end">
+              <div>
+                <label for="add-qty-input" class="block text-xs font-medium text-slate-600 mb-1.5">Total Qty</label>
+                <input id="add-qty-input" type="number" min="0" step="1"
+                  class="w-full border border-slate-200 bg-slate-50 focus:bg-white rounded-xl px-3 py-2 text-sm font-mono-num font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10" />
+              </div>
+              <div>
+                <label for="add-price-input" class="block text-xs font-medium text-slate-600 mb-1.5">Price / Pc (₱)</label>
+                <input id="add-price-input" type="number" min="0" step="any"
+                  class="w-full border border-slate-200 bg-slate-50 focus:bg-white rounded-xl px-3 py-2 text-sm font-mono-num font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10" />
+              </div>
+              <div class="bg-amber-50 border border-amber-200/80 rounded-xl px-3 py-2 text-right">
+                <div class="text-[10px] font-semibold uppercase text-amber-700">Total</div>
+                <div id="add-total-display" class="text-sm sm:text-base font-bold font-mono-num text-amber-900">₱0.00</div>
+              </div>
+            </div>
+          </div>
+          <p id="add-note-display" class="text-xs text-slate-500 mt-4 pt-3 border-t border-slate-100 truncate" title="">No file imported yet</p>
+        </div>
+
+        <!-- MODULE 2: AUTO-CALCULATED PAYROLL -->
+        <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center">
+                <i data-lucide="users" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Auto-Calculated Payroll</h2>
+                <p class="text-[11px] text-slate-500">Based on Paid Billed Qty (Teams + Additionals)</p>
+              </div>
+            </div>
+            <button id="btn-edit-rates" type="button" class="text-xs font-semibold text-sky-700 hover:text-sky-900 underline">Edit Rates</button>
+          </div>
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between bg-slate-50 rounded-xl px-4 py-3">
+              <div>
+                <div class="text-xs font-bold text-slate-900">Sastre</div>
+                <div id="desc-sastre" class="text-[11px] text-slate-500"></div>
+              </div>
+              <div id="val-sastre" class="text-sm font-bold font-mono-num text-slate-900">₱0.00</div>
+            </div>
+            <div class="flex items-center justify-between bg-slate-50 rounded-xl px-4 py-3">
+              <div>
+                <div class="text-xs font-bold text-slate-900">Print, Press &amp; Cut</div>
+                <div id="desc-ppc" class="text-[11px] text-slate-500"></div>
+              </div>
+              <div id="val-ppc" class="text-sm font-bold font-mono-num text-slate-900">₱0.00</div>
+            </div>
+            <div class="flex items-center justify-between bg-slate-50 rounded-xl px-4 py-3">
+              <div>
+                <div class="text-xs font-bold text-slate-900">Artist</div>
+                <div id="desc-artist" class="text-[11px] text-slate-500"></div>
+              </div>
+              <div id="val-artist" class="text-sm font-bold font-mono-num text-slate-900">₱0.00</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODULE 3: MATERIALS -->
+        <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-sm flex flex-col">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
+                <i data-lucide="layers" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Materials</h2>
+                <p class="text-[11px] text-slate-500">Fabric, ink, paper, and supply batches</p>
+              </div>
+            </div>
+            <span id="mat-total-display" class="text-sm font-bold font-mono-num text-slate-900">₱0.00</span>
+          </div>
+
+          <div id="materials-list" class="space-y-2 mb-4 flex-1 max-h-52 overflow-y-auto"></div>
+
+          <div class="flex gap-2 pt-3 border-t border-slate-100">
+            <input id="new-mat-name" type="text" placeholder="Batch description"
+              class="flex-1 min-w-0 border border-slate-200 bg-slate-50 focus:bg-white rounded-xl px-3 py-2 text-xs focus:outline-none" />
+            <input id="new-mat-amt" type="number" min="0" step="any" placeholder="₱ Amount"
+              class="w-28 border border-slate-200 bg-slate-50 focus:bg-white rounded-xl px-3 py-2 text-xs font-mono-num focus:outline-none" />
+            <button id="btn-add-mat" type="button"
+              class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition shrink-0">
+              Add
+            </button>
+          </div>
+        </div>
+
+        <!-- MODULE 4: OTHER EXPENSES -->
+        <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-sm flex flex-col">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                <i data-lucide="zap" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Other Expenses</h2>
+                <p class="text-[11px] text-slate-500">Monthly utilities and custom items</p>
+              </div>
+            </div>
+            <span id="other-total-display" class="text-sm font-bold font-mono-num text-slate-900">₱0.00</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3 mb-4">
+            <div>
+              <label for="exp-electric" class="block text-xs font-medium text-slate-600 mb-1">Electric (₱)</label>
+              <input id="exp-electric" type="number" min="0" step="any"
+                class="w-full border border-slate-200 bg-slate-50 focus:bg-white rounded-xl px-3 py-2 text-xs font-mono-num font-bold focus:outline-none" />
+            </div>
+            <div>
+              <label for="exp-gas" class="block text-xs font-medium text-slate-600 mb-1">Gas (₱)</label>
+              <input id="exp-gas" type="number" min="0" step="any"
+                class="w-full border border-slate-200 bg-slate-50 focus:bg-white rounded-xl px-3 py-2 text-xs font-mono-num font-bold focus:outline-none" />
+            </div>
+            <div>
+              <label for="exp-wifi" class="block text-xs font-medium text-slate-600 mb-1">WiFi (₱)</label>
+              <input id="exp-wifi" type="number" min="0" step="any"
+                class="w-full border border-slate-200 bg-slate-50 focus:bg-white rounded-xl px-3 py-2 text-xs font-mono-num font-bold focus:outline-none" />
+            </div>
+          </div>
+
+          <div id="custom-other-list" class="space-y-1.5 mb-3 flex-1 max-h-36 overflow-y-auto"></div>
+
+          <div class="flex gap-2 pt-3 border-t border-slate-100">
+            <input id="new-other-name" type="text" placeholder="Custom expense name"
+              class="flex-1 min-w-0 border border-slate-200 bg-slate-50 focus:bg-white rounded-xl px-3 py-2 text-xs focus:outline-none" />
+            <input id="new-other-amt" type="number" min="0" step="any" placeholder="₱ Amount"
+              class="w-28 border border-slate-200 bg-slate-50 focus:bg-white rounded-xl px-3 py-2 text-xs font-mono-num focus:outline-none" />
+            <button id="btn-add-other" type="button"
+              class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition shrink-0">
+              Add
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Clean Reconciliation Bar -->
+      <div id="reconciliation-bar" class="bg-white border border-slate-200/90 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 text-xs"></div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: ANALYTICS                                                    -->
+    <!-- =================================================================== -->
+    <section id="view-analytics" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-sm">
+        <h3 class="text-sm font-bold text-slate-900">Expense Breakdown</h3>
+        <p class="text-xs text-slate-500 mt-0.5 mb-4">Share of payroll, materials, and utilities</p>
+        <div class="relative h-72"><canvas id="chart-expenses"></canvas></div>
+      </div>
+
+      <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-sm">
+        <h3 class="text-sm font-bold text-slate-900">Garment Mix (Paid)</h3>
+        <p class="text-xs text-slate-500 mt-0.5 mb-4">Pieces ordered across categories plus Additionals</p>
+        <div class="relative h-72"><canvas id="chart-garments"></canvas></div>
+      </div>
+
+      <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-sm">
+        <h3 class="text-sm font-bold text-slate-900">Top Teams by Revenue</h3>
+        <p class="text-xs text-slate-500 mt-0.5 mb-4">Highest-contributing paid teams plus Additionals</p>
+        <div class="relative h-72"><canvas id="chart-teams"></canvas></div>
+      </div>
+
+      <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-sm">
+        <h3 class="text-sm font-bold text-slate-900">Saved Archive Trend</h3>
+        <p class="text-xs text-slate-500 mt-0.5 mb-4">Gross sales vs Net income across saved months</p>
+        <div class="relative h-72">
+          <canvas id="chart-trend"></canvas>
+          <div id="trend-empty-hint" class="hidden absolute inset-0 bg-white/90 backdrop-blur-[1px] rounded-xl flex flex-col items-center justify-center text-center px-6">
+            <i data-lucide="calendar-plus" class="w-7 h-7 text-slate-400 mb-2"></i>
+            <p class="text-xs font-semibold text-slate-700">Save 2+ months to compare trends</p>
+            <p class="text-[11px] text-slate-500 mt-1">Click <strong>Save</strong> in the top bar as you finish each month to build your history chart.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 4: PRINTABLE SUMMARY REPORT                                     -->
+    <!-- =================================================================== -->
+    <section id="view-report" class="hidden">
+      <div class="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-8 shadow-sm max-w-4xl mx-auto">
+        <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5 mb-6">
+          <div>
+            <h2 class="text-xl font-bold text-slate-900">Monthly Income Statement</h2>
+            <p id="report-month-label" class="text-sm font-semibold text-slate-600 mt-0.5">—</p>
+            <p id="report-generated-at" class="text-xs text-slate-400 mt-1"></p>
+          </div>
+          <div class="no-print flex items-center gap-2">
+            <button id="btn-report-image" type="button"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shadow-sm">
+              <i data-lucide="image" class="w-3.5 h-3.5"></i>Share as Image
+            </button>
+            <button id="btn-print-report" type="button"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+              <i data-lucide="printer" class="w-3.5 h-3.5"></i>Print / PDF
+            </button>
+          </div>
+        </div>
+        <div id="report-body" class="space-y-6 text-sm"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- IMPORT MODAL (ALL IMPORT OPTIONS IN ONE CLEAN PLACE) -->
+  <div id="modal-import" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Import Files</h3>
+          <p class="text-xs text-slate-500">Auto-reads .docx lists (ignores REBETE) or desktop .json records</p>
+        </div>
+        <button type="button" data-close="modal-import" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+          <label for="import-mode-select" class="text-xs font-semibold text-slate-700">Team List Import Mode</label>
+          <select id="import-mode-select" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-800 focus:outline-none">
+            <option value="Import All">Import All (Names + Quantities)</option>
+            <option value="Team Name Only">Team Name Only (Zero Qty)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="cursor-pointer border-2 border-dashed border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 rounded-xl p-4 flex flex-col items-center text-center transition">
+            <i data-lucide="file-up" class="w-6 h-6 text-sky-600 mb-2"></i>
+            <span class="text-xs font-bold text-slate-900">Team List (.docx)</span>
+            <span class="text-[11px] text-slate-500 mt-0.5">Replaces current orders</span>
+            <input id="input-team-docx" type="file" accept=".docx" class="hidden" />
+          </label>
+
+          <label class="cursor-pointer border-2 border-dashed border-slate-200 hover:border-amber-400 hover:bg-amber-50/40 rounded-xl p-4 flex flex-col items-center text-center transition">
+            <i data-lucide="file-plus-2" class="w-6 h-6 text-amber-600 mb-2"></i>
+            <span class="text-xs font-bold text-slate-900">Additionals (.docx)</span>
+            <span class="text-[11px] text-slate-500 mt-0.5">Updates total extra pcs</span>
+            <input id="input-add-docx" type="file" accept=".docx" class="hidden" />
+          </label>
+        </div>
+
+        <label class="cursor-pointer border border-slate-200 hover:bg-slate-50 rounded-xl px-4 py-3 flex items-center justify-between transition">
+          <div class="flex items-center gap-2.5">
+            <i data-lucide="file-json" class="w-5 h-5 text-emerald-600"></i>
+            <div>
+              <div class="text-xs font-bold text-slate-900">Saved Record (.json)</div>
+              <div class="text-[11px] text-slate-500">Compatible with Python desktop app exports</div>
+            </div>
+          </div>
+          <span class="text-xs font-semibold text-sky-700">Browse</span>
+          <input id="input-import-json-modal" type="file" accept=".json" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- TEAM EDIT MODAL -->
+  <div id="modal-team" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="modal-team-title" class="text-sm font-bold text-slate-900">Edit Team</h3>
+        <button type="button" data-close="modal-team" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Team Name</label>
+          <input id="tm-name" type="text" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-slate-900/10" />
+        </div>
+        <div class="flex flex-wrap items-center gap-5">
+          <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-800 cursor-pointer">
+            <input id="tm-enabled" type="checkbox" class="rounded border-slate-300 text-emerald-600 w-4 h-4" />
+            Paid / Included in totals
+          </label>
+          <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-800 cursor-pointer">
+            <input id="tm-free" type="checkbox" class="rounded border-slate-300 text-sky-600 w-4 h-4" />
+            Apply 1 Free per 15 pcs
+          </label>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">T-Shirt Type</label>
+          <select id="tm-tshirt-type" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold bg-white focus:outline-none"></select>
+        </div>
+        <div class="border border-slate-200 rounded-xl overflow-hidden">
+          <table class="w-full text-xs">
+            <thead class="bg-slate-50 text-slate-500 uppercase text-[10px]">
+              <tr>
+                <th class="py-2 px-3 text-left">Garment</th>
+                <th class="py-2 px-3 text-center">Qty</th>
+                <th class="py-2 px-3 text-center">Unit Price (₱)</th>
+              </tr>
+            </thead>
+            <tbody id="tm-garments-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="bg-slate-50 px-5 py-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex gap-2">
+          <button id="btn-tm-reset" type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-medium text-slate-700">Reset Prices</button>
+          <button id="btn-tm-zero" type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-medium text-slate-700">Internal (₱0)</button>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" data-close="modal-team" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-medium text-slate-700">Cancel</button>
+          <button id="btn-tm-save" type="button" class="px-4 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="modal-settings" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Prices &amp; Payroll Settings</h3>
+          <p class="text-xs text-slate-500">Saved automatically in your browser</p>
+        </div>
+        <button type="button" data-close="modal-settings" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[75vh] overflow-y-auto">
+        <div class="border border-slate-200 rounded-xl p-4">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Default Unit Prices (₱)</h4>
+          <div id="settings-prices-fields" class="space-y-2.5"></div>
+        </div>
+        <div class="border border-slate-200 rounded-xl p-4 flex flex-col justify-between">
+          <div>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Payroll Rates</h4>
+            <div id="settings-rates-fields" class="space-y-2.5"></div>
+          </div>
+          <div class="mt-4 bg-slate-50 border border-slate-200 rounded-lg p-3 text-[11px] text-slate-600 space-y-2">
+            <div>
+              <div class="font-bold text-slate-700 mb-0.5">Artist Formula</div>
+              <div class="font-mono-num">(Qty &divide; Divisor) &times; Bonus + Base</div>
+            </div>
+            <label class="inline-flex items-center gap-2 text-[11px] font-semibold text-slate-800 cursor-pointer pt-1.5 border-t border-slate-200 w-full">
+              <input id="sr-artist-zero-empty" type="checkbox" class="rounded border-slate-300 text-sky-600 w-3.5 h-3.5" />
+              Only apply Artist base pay when Qty &gt; 0
+            </label>
+          </div>
+        </div>
+        <div class="md:col-span-2">
+          <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-800 cursor-pointer">
+            <input id="settings-apply-loaded" type="checkbox" checked class="rounded border-slate-300 text-slate-900 w-4 h-4" />
+            Also update currently loaded default-priced teams &amp; Additionals
+          </label>
+        </div>
+      </div>
+      <div class="bg-slate-50 px-5 py-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+        <button id="btn-settings-reset" type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-medium text-slate-700">Reset Defaults</button>
+        <div class="flex gap-2">
+          <button type="button" data-close="modal-settings" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-medium text-slate-700">Cancel</button>
+          <button id="btn-settings-save" type="button" class="px-4 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Save Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ARCHIVE MODAL -->
+  <div id="modal-archive" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-4xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Saved Archive (Year / Month)</h3>
+          <p class="text-xs text-slate-500">Compatible with JSON records from the Python desktop app</p>
+        </div>
+        <button type="button" data-close="modal-archive" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <select id="arch-year-filter" class="border border-slate-200 bg-slate-50 rounded-lg px-2.5 py-1.5 text-xs font-semibold"></select>
+            <select id="arch-month-filter" class="border border-slate-200 bg-slate-50 rounded-lg px-2.5 py-1.5 text-xs font-semibold"></select>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>Import .json
+              <input id="input-import-json" type="file" accept=".json" class="hidden" />
+            </label>
+            <button id="btn-export-all-json" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>Backup All
+            </button>
+          </div>
+        </div>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[50vh]">
+          <table class="w-full text-xs border-collapse">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px] sticky top-0">
+              <tr>
+                <th class="py-2.5 px-3 text-center">Year</th>
+                <th class="py-2.5 px-3 text-left">Month</th>
+                <th class="py-2.5 px-3 text-left">Record</th>
+                <th class="py-2.5 px-2 text-center">Paid</th>
+                <th class="py-2.5 px-2 text-right">Billed Qty</th>
+                <th class="py-2.5 px-3 text-right">Gross</th>
+                <th class="py-2.5 px-3 text-right">Net Income</th>
+                <th class="py-2.5 px-3 text-center">Saved</th>
+                <th class="py-2.5 px-3 text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="archive-tbody" class="divide-y divide-slate-100 font-mono-num"></tbody>
+          </table>
+        </div>
+        <div id="archive-empty" class="hidden text-center py-8 text-xs text-slate-500">
+          No saved records yet. Click <strong>Save</strong> in the top bar to archive this month.
+        </div>
+      </div>
+      <div class="bg-slate-50 px-5 py-3 border-t border-slate-100 flex items-center justify-between">
+        <span id="archive-count-text" class="text-xs text-slate-500">0 saved record(s)</span>
+        <button type="button" data-close="modal-archive" class="px-4 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SPLIT MODAL -->
+  <div id="modal-split" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Adjust Profit Split</h3>
+        <button type="button" data-close="modal-split" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-5">
+        <label for="split-divisor-input" class="block text-xs font-semibold text-slate-700 mb-1.5">Equal Partners (Divisor)</label>
+        <input id="split-divisor-input" type="number" min="1" max="20" step="1" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-mono-num font-bold focus:outline-none focus:ring-2 focus:ring-slate-900/10" />
+        <p class="text-[11px] text-slate-500 mt-2">Default is <strong>2</strong> (50/50 split). Also updates your Excel export formula.</p>
+      </div>
+      <div class="bg-slate-50 px-5 py-3 border-t border-slate-100 flex justify-end gap-2">
+        <button type="button" data-close="modal-split" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium">Cancel</button>
+        <button id="btn-split-save" type="button" class="px-4 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PORTRAIT STATEMENT IMAGE MODAL -->
+  <div id="modal-share-image" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Portrait Statement Image (Mobile-Ready PNG)</h3>
+          <p class="text-xs text-slate-500">Single vertical image ready to send to your boss via chat or email</p>
+        </div>
+        <button type="button" data-close="modal-share-image" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-[260px_1fr] flex-1 min-h-0 overflow-hidden">
+        <!-- Options Column -->
+        <div class="p-5 border-b md:border-b-0 md:border-r border-slate-100 bg-slate-50/70 space-y-4 overflow-y-auto shrink-0">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Include in Image</div>
+            <div class="space-y-2.5 text-xs font-medium text-slate-800">
+              <label class="flex items-center gap-2.5 cursor-pointer">
+                <input id="img-opt-expenses" type="checkbox" checked class="rounded border-slate-300 text-slate-900 w-4 h-4" />
+                <span>Expense Breakdown</span>
+              </label>
+              <label class="flex items-center gap-2.5 cursor-pointer">
+                <input id="img-opt-teams" type="checkbox" checked class="rounded border-slate-300 text-slate-900 w-4 h-4" />
+                <span>Paid Teams &amp; Additionals</span>
+              </label>
+              <label class="flex items-center gap-2.5 cursor-pointer">
+                <input id="img-opt-split" type="checkbox" checked class="rounded border-slate-300 text-slate-900 w-4 h-4" />
+                <span>Partner Profit Split</span>
+              </label>
+              <label class="flex items-center gap-2.5 cursor-pointer">
+                <input id="img-opt-unpaid" type="checkbox" class="rounded border-slate-300 text-slate-900 w-4 h-4" />
+                <span>Note Excluded Unpaid Count</span>
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Style Theme</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-img-theme="light" class="img-theme-btn px-3 py-2 rounded-lg border-2 border-slate-900 bg-white text-slate-900 text-xs font-semibold transition">Light</button>
+              <button type="button" data-img-theme="dark" class="img-theme-btn px-3 py-2 rounded-lg border border-slate-200 bg-slate-900 text-white text-xs font-semibold transition">Dark</button>
+            </div>
+          </div>
+
+          <div class="pt-2 space-y-2">
+            <button id="btn-download-png" type="button" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-sm">
+              <i data-lucide="download" class="w-4 h-4"></i>Download PNG Image
+            </button>
+            <button id="btn-copy-png" type="button" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>Copy Image
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-400 leading-relaxed">Generated at 1080px crisp portrait width directly in your browser. Nothing is uploaded.</p>
+        </div>
+
+        <!-- Live Preview Column -->
+        <div class="bg-slate-200/70 p-4 sm:p-6 overflow-y-auto flex justify-center items-start">
+          <canvas id="statement-canvas" class="max-w-full w-[380px] h-auto rounded-xl shadow-xl bg-white"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONFIRM MODAL -->
+  <div id="modal-confirm" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-[60] hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4">
+        <h3 id="confirm-title" class="text-sm font-bold text-slate-900 mb-1.5">Confirm</h3>
+        <p id="confirm-msg" class="text-xs text-slate-600 whitespace-pre-line"></p>
+      </div>
+      <div id="confirm-actions" class="bg-slate-50 px-5 py-3 border-t border-slate-100 flex justify-end gap-2"></div>
+    </div>
+  </div>
+
+  <!-- TOASTS -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[70] flex flex-col gap-2 max-w-sm no-print"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const IGNORED_ITEMS = new Set(["REBETE", "REBETES"]);
+      const MONTH_NAMES = [
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December"
+      ];
+      const GARMENT_KEYS = ["jersey", "tshirt", "polo", "shorts", "warmers", "banners"];
+      const GARMENT_LABELS = {
+        jersey: "JERSEY", tshirt: "TSHIRT", polo: "POLO",
+        shorts: "SHORTS", warmers: "WARMERS", banners: "BANNERS"
+      };
+      const DEFAULT_FIXED_PRICES = {
+        jersey: 300, tshirt: 300, colored_tshirt: 320,
+        polo: 350, shorts: 350, warmers: 450, banners: 0, additionals: 300
+      };
+      const DEFAULT_RATES = {
+        sastre: 50, ppc: 45, artist_div: 15, artist_mult: 100,
+        artist_base: 26400, artist_zero_when_empty: true
+      };
+      const STORAGE_KEYS = {
+        settings: "mip_web_settings_v1",
+        archive: "mip_web_archive_v1",
+        activeState: "mip_web_active_v2"
+      };
+
+      const safeGetLS = (k, fb) => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : fb; } catch (_) { return fb; } };
+      const safeSetLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+      const deepClone = (o) => JSON.parse(JSON.stringify(o));
+      const genId = () => "id_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+      const slugify = (s) => String(s || "Monthly_Income").trim().replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "") || "Monthly_Income";
+      const escHtml = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      const fmtNum = (v) => { const n = Number(v); return !Number.isFinite(n) ? "0" : (Number.isInteger(n) ? String(n) : String(Number(n.toFixed(4)))); };
+      const fmtPHP = (v) => {
+        const n = Number(v) || 0;
+        const a = Math.abs(n).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return n < 0 ? `-₱${a}` : `₱${a}`;
+      };
+      const colLetter = (i) => { let s = "", n = i; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; };
+
+      function parseYearAndMonth(label) {
+        const now = new Date();
+        const text = String(label || "").trim();
+        const ym = text.match(/\b(20\d{2})\b/);
+        const yearStr = ym ? ym[1] : String(now.getFullYear());
+        const lower = text.toLowerCase();
+        const words = lower.match(/[a-z]+/g) || [];
+        let monthStr = null;
+        for (const m of MONTH_NAMES) {
+          if (lower.includes(m.toLowerCase()) || words.includes(m.slice(0, 3).toLowerCase())) { monthStr = m; break; }
+        }
+        return { yearStr, monthStr: monthStr || MONTH_NAMES[now.getMonth()] };
+      }
+
+      function getTshirtOptions(prices) {
+        const normPrice = Number(prices.tshirt ?? DEFAULT_FIXED_PRICES.tshirt);
+        const colPrice = Number(prices.colored_tshirt ?? DEFAULT_FIXED_PRICES.colored_tshirt);
+        return { normLabel: `Normal (₱${fmtNum(normPrice)})`, normPrice, colLabel: `Colored (₱${fmtNum(colPrice)})`, colPrice };
+      }
+
+      const savedSettings = safeGetLS(STORAGE_KEYS.settings, null);
+      let state = {
+        monthLabel: `${MONTH_NAMES[new Date().getMonth()]} ${new Date().getFullYear()}`,
+        fixedPrices: { ...DEFAULT_FIXED_PRICES, ...(savedSettings?.fixedPrices || {}) },
+        globalTshirtMode: "normal",
+        rates: { ...DEFAULT_RATES, ...(savedSettings?.rates || {}) },
+        splitDivisor: 2,
+        orders: [],
+        additionals: { qty: 0, price: Number(savedSettings?.fixedPrices?.additionals ?? 300), note: "No file imported yet" },
+        materials: [{ id: genId(), label: "Materials Batch 1", amount: 0 }],
+        electric: 0, gas: 0, wifi: 0,
+        extraOtherExpenses: [],
+        selectedOrderId: null,
+        activeRecordId: null
+      };
+
+      let archive = safeGetLS(STORAGE_KEYS.archive, []);
+      if (!Array.isArray(archive)) archive = [];
+      let undoStack = [], redoStack = [];
+      let editingOrderId = null;
+      let activeTab = "orders";
+      let charts = { expenses: null, garments: null, teams: null, trend: null };
+
+      function pushUndoSnapshot() {
+        undoStack.push(JSON.stringify(getSerializableState()));
+        if (undoStack.length > 40) undoStack.shift();
+        redoStack = [];
+        updateUndoButtons();
+      }
+      function updateUndoButtons() {
+        document.getElementById("menu-undo").disabled = undoStack.length === 0;
+        document.getElementById("menu-redo").disabled = redoStack.length === 0;
+      }
+      function performUndo() {
+        if (!undoStack.length) return;
+        redoStack.push(JSON.stringify(getSerializableState()));
+        applyLoadedState(JSON.parse(undoStack.pop()), state.activeRecordId, true);
+        updateUndoButtons();
+        showToast("Undid last change", "info");
+      }
+      function performRedo() {
+        if (!redoStack.length) return;
+        undoStack.push(JSON.stringify(getSerializableState()));
+        applyLoadedState(JSON.parse(redoStack.pop()), state.activeRecordId, true);
+        updateUndoButtons();
+        showToast("Redid change", "info");
+      }
+
+      function computeOrderRow(o) {
+        const q = o.qtys || {}, p = o.prices || {};
+        const rawBillable = (parseInt(q.jersey, 10) || 0) + (parseInt(q.tshirt, 10) || 0) + (parseInt(q.polo, 10) || 0) +
+          (parseInt(q.shorts, 10) || 0) + (parseInt(q.warmers, 10) || 0) + ((Number(p.banners) || 0) > 0 ? (parseInt(q.banners, 10) || 0) : 0);
+        const free = o.apply_free_rule !== false ? Math.floor(rawBillable / 15) : 0;
+        const billed = Math.max(0, rawBillable - free);
+        const grossItems = GARMENT_KEYS.reduce((sum, k) => sum + (parseInt(q[k], 10) || 0) * (Number(p[k]) || 0), 0);
+        return { rawBillable, free, billed, total: rawBillable > 0 ? grossItems * (billed / rawBillable) : 0 };
+      }
+
+      function computeSummary() {
+        const colSums = { jersey: 0, tshirt: 0, polo: 0, shorts: 0, warmers: 0, banners: 0 };
+        let sumFree = 0, sumTeamBilled = 0, sumTeamGross = 0, paidTeams = 0, unpaidTeams = 0;
+        for (const o of state.orders) {
+          if (o.enabled !== false) {
+            paidTeams++;
+            const c = computeOrderRow(o);
+            for (const k of GARMENT_KEYS) colSums[k] += parseInt(o.qtys[k], 10) || 0;
+            sumFree += c.free; sumTeamBilled += c.billed; sumTeamGross += c.total;
+          } else unpaidTeams++;
+        }
+        const addQty = Math.max(0, parseInt(state.additionals.qty, 10) || 0);
+        const addPrice = Math.max(0, Number(state.additionals.price) || 0);
+        const addTotal = addQty * addPrice;
+        const totalBilledQty = sumTeamBilled + addQty;
+        const totalGrossSales = sumTeamGross + addTotal;
+        const div = Number(state.rates.artist_div) > 0 ? Number(state.rates.artist_div) : 15;
+        const sastre = totalBilledQty * (Number(state.rates.sastre) || 0);
+        const ppc = totalBilledQty * (Number(state.rates.ppc) || 0);
+        const artist = (state.rates.artist_zero_when_empty !== false && totalBilledQty === 0)
+          ? 0 : (totalBilledQty / div) * (Number(state.rates.artist_mult) || 0) + (Number(state.rates.artist_base) || 0);
+        const matTotal = state.materials.reduce((s, m) => s + (Number(m.amount) || 0), 0);
+        const otherTotal = (Number(state.electric) || 0) + (Number(state.gas) || 0) + (Number(state.wifi) || 0) +
+          state.extraOtherExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+        const totalExpenses = matTotal + sastre + artist + ppc + otherTotal;
+        const netIncome = totalGrossSales - totalExpenses;
+        const splitDiv = Math.max(1, parseInt(state.splitDivisor, 10) || 2);
+        return {
+          colSums, sumFree, sumTeamBilled, sumTeamGross, paidTeams, unpaidTeams,
+          addQty, addPrice, addTotal, totalBilledQty, totalGrossSales,
+          sastre, ppc, artist, matTotal, otherTotal, totalExpenses, netIncome,
+          splitDiv, finalSplit: netIncome / splitDiv,
+          marginPct: totalGrossSales > 0 ? (netIncome / totalGrossSales) * 100 : 0
+        };
+      }
+
+      function getSerializableState() {
+        const s = computeSummary();
+        const combinedOther = [
+          { label: "ELECTRIC", amount: Number(state.electric) || 0 },
+          { label: "GAS", amount: Number(state.gas) || 0 },
+          { label: "WIFI", amount: Number(state.wifi) || 0 },
+          ...state.extraOtherExpenses.map((e) => ({ label: e.label, amount: Number(e.amount) || 0 }))
+        ];
+        return {
+          month_label: state.monthLabel || "Monthly Income",
+          fixed_prices: deepClone(state.fixedPrices),
+          global_tshirt_mode: state.globalTshirtMode,
+          split_divisor: s.splitDiv,
+          orders: state.orders.map((o) => ({
+            team: o.team, enabled: o.enabled !== false, tshirt_type: o.tshirt_type,
+            qtys: deepClone(o.qtys), prices: deepClone(o.prices),
+            use_default_prices: Boolean(o.use_default_prices), apply_free_rule: o.apply_free_rule !== false
+          })),
+          additionals: { qty: s.addQty, price: s.addPrice, note: state.additionals.note || "" },
+          materials: state.materials.map((m) => ({ label: m.label, amount: Number(m.amount) || 0 })),
+          other_expenses: combinedOther,
+          extra_other_expenses: state.extraOtherExpenses.map((e) => ({ label: e.label, amount: Number(e.amount) || 0 })),
+          rates: deepClone(state.rates),
+          summary_meta: {
+            paid_teams: s.paidTeams, unpaid_teams: s.unpaidTeams, billed_qty: s.totalBilledQty,
+            gross_sales: Number(s.totalGrossSales.toFixed(2)), total_expenses: Number(s.totalExpenses.toFixed(2)),
+            net_income: Number(s.netIncome.toFixed(2)), final_split: Number(s.finalSplit.toFixed(2)),
+            saved_at: new Date().toISOString().slice(0, 16).replace("T", " ")
+          }
+        };
+      }
+
+      function applyLoadedState(data, recordId = null, skipSave = false) {
+        state.activeRecordId = recordId;
+        state.monthLabel = data.month_label || "Monthly Income";
+        state.splitDivisor = Math.max(1, parseInt(data.split_divisor, 10) || 2);
+        if (data.fixed_prices) {
+          for (const k of Object.keys(DEFAULT_FIXED_PRICES)) {
+            if (data.fixed_prices[k] !== undefined) state.fixedPrices[k] = Number(data.fixed_prices[k]) || 0;
+          }
+        }
+        if (data.rates) {
+          for (const k of Object.keys(DEFAULT_RATES)) {
+            if (data.rates[k] === undefined) continue;
+            state.rates[k] = k === "artist_zero_when_empty" ? Boolean(data.rates[k]) : (Number(data.rates[k]) || 0);
+          }
+        }
+        state.globalTshirtMode = data.global_tshirt_mode === "colored" ? "colored" : "normal";
+        const tsOpts = getTshirtOptions(state.fixedPrices);
+        state.orders = (Array.isArray(data.orders) ? data.orders : []).map((o) => {
+          const qtys = {}, prices = {};
+          for (const k of GARMENT_KEYS) {
+            qtys[k] = parseInt(o.qtys?.[k], 10) || 0;
+            prices[k] = o.prices?.[k] !== undefined ? Number(o.prices[k]) || 0 : Number(state.fixedPrices[k]);
+          }
+          return {
+            id: genId(), team: String(o.team || "UNNAMED TEAM"), enabled: o.enabled !== false,
+            tshirt_type: o.tshirt_type || tsOpts.normLabel, qtys, prices,
+            use_default_prices: o.use_default_prices !== false, apply_free_rule: o.apply_free_rule !== false
+          };
+        });
+        const add = data.additionals || {};
+        state.additionals = { qty: parseInt(add.qty, 10) || 0, price: add.price !== undefined ? Number(add.price) || 0 : Number(state.fixedPrices.additionals), note: String(add.note || "") };
+        state.materials = (Array.isArray(data.materials) ? data.materials : []).map((m) => ({ id: genId(), label: String(m.label || "Materials"), amount: Number(m.amount) || 0 }));
+        state.electric = 0; state.gas = 0; state.wifi = 0;
+        const legacyExtras = [];
+        const hasExplicit = Array.isArray(data.extra_other_expenses);
+        for (const item of Array.isArray(data.other_expenses) ? data.other_expenses : []) {
+          const lbl = String(item.label || "").toUpperCase().trim(), amt = Number(item.amount) || 0;
+          if (lbl === "ELECTRIC") state.electric = amt;
+          else if (lbl === "GAS") state.gas = amt;
+          else if (lbl === "WIFI") state.wifi = amt;
+          else if (!hasExplicit && lbl) legacyExtras.push({ id: genId(), label: lbl, amount: amt });
+        }
+        state.extraOtherExpenses = hasExplicit
+          ? data.extra_other_expenses.map((e) => ({ id: genId(), label: String(e.label || "OTHER"), amount: Number(e.amount) || 0 }))
+          : legacyExtras;
+        state.selectedOrderId = null;
+        if (!skipSave) safeSetLS(STORAGE_KEYS.activeState, getSerializableState());
+        renderAll(true);
+      }
+
+      // .DOCX PARSER
+      async function extractDocxBlocks(arrayBuffer) {
+        if (!window.JSZip) throw new Error("JSZip library unavailable.");
+        const zip = await JSZip.loadAsync(arrayBuffer);
+        const xmlFile = zip.file("word/document.xml");
+        if (!xmlFile) throw new Error("Invalid .docx file.");
+        const xmlDoc = new DOMParser().parseFromString(await xmlFile.async("text"), "application/xml");
+        const body = xmlDoc.getElementsByTagNameNS("*", "body")[0] || xmlDoc.getElementsByTagName("w:body")[0];
+        if (!body) return [];
+        const blocks = [];
+        for (const child of body.children) {
+          if (child.localName === "p") {
+            let para = "";
+            for (const t of child.getElementsByTagNameNS("*", "t")) para += t.textContent || "";
+            if (para.trim()) blocks.push({ type: "p", val: para.trim() });
+          } else if (child.localName === "tbl") {
+            const rows = [];
+            for (const tr of Array.from(child.children).filter((n) => n.localName === "tr")) {
+              const cells = [];
+              for (const tc of Array.from(tr.children).filter((n) => n.localName === "tc")) {
+                const parts = [];
+                for (const p of Array.from(tc.children).filter((n) => n.localName === "p")) {
+                  let pt = "";
+                  for (const t of p.getElementsByTagNameNS("*", "t")) pt += t.textContent || "";
+                  if (pt.trim()) parts.push(pt.trim());
+                }
+                cells.push(parts.join(" ").trim());
+              }
+              if (cells.some((c) => c.length > 0)) rows.push(cells);
+            }
+            if (rows.length > 0) blocks.push({ type: "tbl", val: rows });
+          }
+        }
+        return blocks;
+      }
+
+      function normalizeGarmentKey(raw) {
+        const u = String(raw || "").toUpperCase().replace("T-SHIRT", "TSHIRT").trim();
+        if (u === "JERSEY" || u === "JERSEYS") return "jersey";
+        if (u === "TSHIRT" || u === "TSHIRTS") return "tshirt";
+        if (u === "POLO" || u === "POLOS") return "polo";
+        if (u === "SHORT" || u === "SHORTS") return "shorts";
+        if (u === "WARMER" || u === "WARMERS") return "warmers";
+        if (u === "BANNER" || u === "BANNERS") return "banners";
+        return null;
+      }
+
+      function parseGarmentSummaryLine(text) {
+        const cleaned = String(text || "").replace(/[–—]/g, "-");
+        const re = /\b(JERSEYS?|TSHIRTS?|T-SHIRTS?|POLOS?|SHORTS?|WARMERS?|BANNERS?|REBETES?)\s*-\s*([0-9]*\.?[0-9]+)/gi;
+        const counts = { jersey: 0, tshirt: 0, polo: 0, shorts: 0, warmers: 0, banners: 0 };
+        let found = false, m;
+        while ((m = re.exec(cleaned)) !== null) {
+          found = true;
+          if (IGNORED_ITEMS.has(m[1].toUpperCase())) continue;
+          const k = normalizeGarmentKey(m[1]);
+          if (k) counts[k] += Math.round(parseFloat(m[2]));
+        }
+        return found ? counts : null;
+      }
+
+      function parseCompactTableCounts(rows) {
+        const counts = { jersey: 0, tshirt: 0, polo: 0, shorts: 0, warmers: 0, banners: 0 };
+        for (const row of rows) {
+          const upper = row.map((c) => c.toUpperCase().trim());
+          if (upper.some((c) => c.includes("LASTNAME") || c === "NOTE")) continue;
+          const joined = upper.join(" ");
+          const pm = joined.match(/\b(\d+)\s*PCS?\b/);
+          if (!pm) continue;
+          const qty = parseInt(pm[1], 10);
+          for (const tk of ["POLO", "WARMER", "TSHIRT", "T-SHIRT", "JERSEY", "SHORT", "BANNER"]) {
+            if (joined.includes(tk)) { const k = normalizeGarmentKey(tk); if (k) counts[k] += qty; break; }
+          }
+        }
+        return counts;
+      }
+
+      async function parseMainListDocx(file, teamNameOnly) {
+        const blocks = await extractDocxBlocks(await file.arrayBuffer());
+        const tsOpts = getTshirtOptions(state.fixedPrices);
+        const defLbl = state.globalTshirtMode === "colored" ? tsOpts.colLabel : tsOpts.normLabel;
+        const defTsP = state.globalTshirtMode === "colored" ? tsOpts.colPrice : tsOpts.normPrice;
+        const orders = [];
+        let i = 0;
+        while (i < blocks.length) {
+          const b = blocks[i];
+          if (b.type === "p") {
+            const up = b.val.toUpperCase();
+            if (up.startsWith("LIST OF ") || up.startsWith("YELLOW -")) { i++; continue; }
+            if (i + 1 < blocks.length && blocks[i + 1].type === "tbl") {
+              const teamName = b.val, tblRows = blocks[i + 1].val;
+              let sumCounts = null;
+              if (i + 2 < blocks.length && blocks[i + 2].type === "p") {
+                const p = parseGarmentSummaryLine(blocks[i + 2].val);
+                if (p) { sumCounts = p; i += 3; } else i += 2;
+              } else i += 2;
+              const isInt = teamName.toUpperCase().includes("STRIVED");
+              const isCol = !teamNameOnly && tblRows.some((r) => { const j = r.join(" ").toUpperCase(); return j.includes("COLORED") && (j.includes("TSHIRT") || j.includes("T-SHIRT")); });
+              const counts = teamNameOnly ? { jersey: 0, tshirt: 0, polo: 0, shorts: 0, warmers: 0, banners: 0 } : (sumCounts || parseCompactTableCounts(tblRows));
+              const prices = {};
+              for (const k of GARMENT_KEYS) prices[k] = isInt ? 0 : (k === "tshirt" ? (isCol ? tsOpts.colPrice : defTsP) : Number(state.fixedPrices[k]));
+              orders.push({ id: genId(), team: teamName, enabled: true, tshirt_type: isCol ? tsOpts.colLabel : defLbl, qtys: counts, prices, use_default_prices: !isInt && !isCol, apply_free_rule: true });
+              continue;
+            }
+          }
+          i++;
+        }
+        if (!orders.length && teamNameOnly) {
+          for (const b of blocks) {
+            if (b.type !== "p") continue;
+            const up = b.val.toUpperCase();
+            if (up.startsWith("LIST OF ") || up.startsWith("YELLOW -") || parseGarmentSummaryLine(b.val)) continue;
+            const isInt = up.includes("STRIVED");
+            const prices = {};
+            for (const k of GARMENT_KEYS) prices[k] = isInt ? 0 : (k === "tshirt" ? defTsP : Number(state.fixedPrices[k]));
+            orders.push({ id: genId(), team: b.val, enabled: true, tshirt_type: defLbl, qtys: { jersey: 0, tshirt: 0, polo: 0, shorts: 0, warmers: 0, banners: 0 }, prices, use_default_prices: !isInt, apply_free_rule: true });
+          }
+        }
+        return orders;
+      }
+
+      async function parseAdditionalsDocx(file) {
+        const blocks = await extractDocxBlocks(await file.arrayBuffer());
+        let totalQty = 0, currentBatch = "Batch";
+        const notes = [];
+        for (const b of blocks) {
+          if (b.type !== "p") continue;
+          if (b.val.toUpperCase().startsWith("ADDITIONAL:")) { currentBatch = b.val.replace(/ADDITIONAL:/i, "").trim(); continue; }
+          const c = parseGarmentSummaryLine(b.val);
+          if (c) { const q = c.jersey + c.tshirt + c.polo + c.shorts + c.warmers; totalQty += q; notes.push(`${currentBatch}: ${q}`); }
+        }
+        return { totalQty, details: notes.join(" | ") };
+      }
+
+      // EXCEL (.XLSX) EXPORTER WITH LIVE SUMIFS FORMULAS
+      async function exportFormattedXlsx() {
+        if (!window.JSZip) return showToast("JSZip unavailable for Excel export.", "error");
+        const xmlEsc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        const s = computeSummary();
+        const combinedOther = [
+          { label: "ELECTRIC", amount: Number(state.electric) || 0 },
+          { label: "GAS", amount: Number(state.gas) || 0 },
+          { label: "WIFI", amount: Number(state.wifi) || 0 },
+          ...state.extraOtherExpenses
+        ];
+        const hasAdd = s.addQty > 0 || s.addPrice > 0;
+        const orderBlockLen = state.orders.length + (hasAdd ? 1 : 0);
+        const maxRows = Math.max(orderBlockLen + 1, state.materials.length + 1, combinedOther.length + 1, 18);
+        const totalRow = maxRows + 2;
+        const lastOrderRow = Math.max(2, orderBlockLen + 1);
+        const sheetName = (state.monthLabel || "Monthly Income").slice(0, 31).replace(/[\\/*?:\[\]]/g, " ");
+
+        const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;₱&quot;#,##0.00;-&quot;₱&quot;#,##0.00;&quot;-&quot;"/></numFmts>
+  <fonts count="4">
+    <font><sz val="11"/><name val="Calibri"/><color rgb="FF0F172A"/></font>
+    <font><b/><sz val="11"/><name val="Calibri"/><color rgb="FFFFFFFF"/></font>
+    <font><b/><sz val="11"/><name val="Calibri"/><color rgb="FF0F172A"/></font>
+    <font><i/><sz val="11"/><name val="Calibri"/><color rgb="FF991B1B"/></font>
+  </fonts>
+  <fills count="8">
+    <fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF1E293B"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFF8FAFC"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFEE2E2"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFEF9C3"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE0F2FE"/></patternFill></fill>
+  </fills>
+  <borders count="2">
+    <border><left/><right/><top/><bottom/><diagonal/></border>
+    <border><left style="thin"><color rgb="FFCBD5E1"/></left><right style="thin"><color rgb="FFCBD5E1"/></right><top style="thin"><color rgb="FFCBD5E1"/></top><bottom style="thin"><color rgb="FFCBD5E1"/></bottom><diagonal/></border>
+  </borders>
+  <cellXfs count="15">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" applyBorder="1"/>
+    <xf numFmtId="0" fontId="0" fillId="3" borderId="1" applyFill="1" applyBorder="1"/>
+    <xf numFmtId="0" fontId="3" fillId="4" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/>
+    <xf numFmtId="164" fontId="3" fillId="4" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
+    <xf numFmtId="0" fontId="2" fillId="5" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/>
+    <xf numFmtId="164" fontId="2" fillId="5" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
+    <xf numFmtId="164" fontId="0" fillId="0" borderId="1" applyNumberFormat="1" applyBorder="1"/>
+    <xf numFmtId="164" fontId="0" fillId="3" borderId="1" applyNumberFormat="1" applyFill="1" applyBorder="1"/>
+    <xf numFmtId="0" fontId="2" fillId="6" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/>
+    <xf numFmtId="164" fontId="2" fillId="6" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
+    <xf numFmtId="164" fontId="2" fillId="5" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
+    <xf numFmtId="164" fontId="2" fillId="7" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
+    <xf numFmtId="0" fontId="2" fillId="0" borderId="1" applyFont="1" applyBorder="1"/>
+  </cellXfs>
+</styleSheet>`;
+
+        const headers = ["STATUS", "TEAM NAME", "TSHIRT TYPE", "JERSEY", "TSHIRT", "POLO", "SHORTS", "WARMERS", "BANNERS", "FREE (-1/15)", "BILLED QTY", "TOTAL", "", "MATERIALS", "SASTRE", "ARTIST", "PRINT & PRESS & CUT", "OTHER EXPENSES", "NET INCOME", "EXPENSE NOTE"];
+        const widths = [11, 24, 16, 10, 10, 10, 10, 11, 11, 13, 13, 16, 3, 15, 14, 15, 20, 16, 18, 18];
+        const colsXml = widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("");
+        const grid = new Map();
+        const setCell = (r, c, type, val, style = 2) => grid.set(`${r},${c}`, { type, val, style });
+        headers.forEach((h, i) => { if (h) setCell(1, i + 1, "s", h, 1); });
+
+        for (let idx = 0; idx < maxRows; idx++) {
+          const r = idx + 2;
+          if (idx < state.orders.length) {
+            const o = state.orders[idx], q = o.qtys, p = o.prices, isPaid = o.enabled !== false;
+            const bS = !isPaid ? 4 : (idx % 2 === 1 ? 3 : 2), cS = !isPaid ? 5 : (idx % 2 === 1 ? 9 : 8);
+            setCell(r, 1, "s", isPaid ? "PAID" : "UNPAID", bS);
+            setCell(r, 2, "s", o.team, bS);
+            setCell(r, 3, "s", (parseInt(q.tshirt, 10) || 0) > 0 ? o.tshirt_type : "-", bS);
+            GARMENT_KEYS.forEach((k, gi) => setCell(r, 4 + gi, "n", parseInt(q[k], 10) || 0, bS));
+            const rawE = `(D${r}+E${r}+F${r}+G${r}+H${r}+IF(${Number(p.banners) || 0}>0,I${r},0))`;
+            setCell(r, 10, o.apply_free_rule !== false ? "f" : "n", o.apply_free_rule !== false ? `INT(${rawE}/15)` : 0, bS);
+            setCell(r, 11, "f", `${rawE}-J${r}`, bS);
+            const grossE = `(D${r}*${Number(p.jersey) || 0}+E${r}*${Number(p.tshirt) || 0}+F${r}*${Number(p.polo) || 0}+G${r}*${Number(p.shorts) || 0}+H${r}*${Number(p.warmers) || 0}+I${r}*${Number(p.banners) || 0})`;
+            setCell(r, 12, "f", `IF(${rawE}>0,${grossE}*(K${r}/${rawE}),0)`, cS);
+          } else if (idx === state.orders.length && hasAdd) {
+            setCell(r, 1, "s", "PAID", 6); setCell(r, 2, "s", "ADDITIONALS", 6); setCell(r, 3, "s", "-", 6);
+            for (let c = 4; c <= 9; c++) setCell(r, c, "s", "", 6);
+            setCell(r, 10, "n", 0, 6); setCell(r, 11, "n", s.addQty, 6); setCell(r, 12, "f", `K${r}*${s.addPrice}`, 7);
+          }
+          if (idx < state.materials.length) setCell(r, 14, "n", Number(state.materials[idx].amount) || 0, 8);
+          if (idx < combinedOther.length) { setCell(r, 18, "n", Number(combinedOther[idx].amount) || 0, 8); setCell(r, 20, "s", combinedOther[idx].label, 2); }
+        }
+
+        const artistExpr = `(K${totalRow}/${Number(state.rates.artist_div) || 15})*${Number(state.rates.artist_mult) || 0}+${Number(state.rates.artist_base) || 0}`;
+        setCell(2, 15, "f", `K${totalRow}*${Number(state.rates.sastre) || 0}`, 8);
+        setCell(2, 16, "f", state.rates.artist_zero_when_empty !== false ? `IF(K${totalRow}>0,${artistExpr},0)` : artistExpr, 8);
+        setCell(2, 17, "f", `K${totalRow}*${Number(state.rates.ppc) || 0}`, 8);
+        setCell(2, 19, "f", `L${totalRow}-SUM(N2:N${totalRow - 1})-O2-P2-Q2-SUM(R2:R${totalRow - 1})`, 12);
+        setCell(3, 19, "s", `FINAL SPLIT (/ ${s.splitDiv})`, 14);
+        setCell(4, 19, "f", `S2/${s.splitDiv}`, 13);
+
+        setCell(totalRow, 1, "s", "PAID", 10); setCell(totalRow, 2, "s", "TOTAL (PAID ONLY)", 10); setCell(totalRow, 3, "s", "", 10);
+        for (let c = 4; c <= 12; c++) { const cl = colLetter(c); setCell(totalRow, c, "f", `SUMIFS(${cl}2:${cl}${lastOrderRow},$A$2:$A$${lastOrderRow},"PAID")`, c === 12 ? 11 : 10); }
+        setCell(totalRow, 14, "f", `SUM(N2:N${totalRow - 1})`, 11);
+        for (let c = 15; c <= 17; c++) setCell(totalRow, c, "s", "", 10);
+        setCell(totalRow, 18, "f", `SUM(R2:R${totalRow - 1})`, 11);
+        setCell(totalRow, 19, "s", "", 10); setCell(totalRow, 20, "s", "", 10);
+
+        const rowsXml = [];
+        for (let r = 1; r <= totalRow; r++) {
+          const cells = [];
+          for (let c = 1; c <= 20; c++) {
+            if (c === 13 && r > 1) continue;
+            const e = grid.get(`${r},${c}`);
+            if (!e) continue;
+            const ref = `${colLetter(c)}${r}`;
+            cells.push(e.type === "s" ? `<c r="${ref}" s="${e.style}" t="inlineStr"><is><t>${xmlEsc(e.val)}</t></is></c>` :
+              e.type === "n" ? `<c r="${ref}" s="${e.style}"><v>${e.val}</v></c>` : `<c r="${ref}" s="${e.style}"><f>${xmlEsc(e.val)}</f></c>`);
+          }
+          rowsXml.push(`<row r="${r}">${cells.join("")}</row>`);
+        }
+
+        const zip = new JSZip();
+        zip.file("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`);
+        zip.file("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
+        zip.file("xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xmlEsc(sheetName)}" sheetId="1" r:id="rId1"/></sheets></workbook>`);
+        zip.file("xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
+        zip.file("xl/styles.xml", stylesXml);
+        zip.file("xl/worksheets/sheet1.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${colsXml}</cols><sheetData>${rowsXml.join("")}</sheetData></worksheet>`);
+
+        triggerDownload(await zip.generateAsync({ type: "blob" }), `${slugify(state.monthLabel)}_Income.xlsx`);
+        showToast("Exported formatted Excel workbook!", "success");
+      }
+
+      function exportCsv() {
+        const s = computeSummary();
+        const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        const lines = [["STATUS", "TEAM NAME", "TSHIRT TYPE", "JERSEY", "TSHIRT", "POLO", "SHORTS", "WARMERS", "BANNERS", "FREE", "BILLED", "TOTAL"].join(",")];
+        for (const o of state.orders) {
+          const isPaid = o.enabled !== false, c = computeOrderRow(o);
+          lines.push([isPaid ? "PAID" : "UNPAID", q(o.team), q((parseInt(o.qtys.tshirt, 10) || 0) > 0 ? o.tshirt_type : "-"), o.qtys.jersey || 0, o.qtys.tshirt || 0, o.qtys.polo || 0, o.qtys.shorts || 0, o.qtys.warmers || 0, o.qtys.banners || 0, isPaid ? c.free : 0, isPaid ? c.billed : 0, isPaid ? c.total.toFixed(2) : "0.00"].join(","));
+        }
+        if (s.addQty > 0 || s.addPrice > 0) lines.push(["PAID", q("ADDITIONALS"), "-", 0, 0, 0, 0, 0, 0, 0, s.addQty, s.addTotal.toFixed(2)].join(","));
+        lines.push("", `"GROSS SALES",${s.totalGrossSales.toFixed(2)}`, `"TOTAL EXPENSES",${s.totalExpenses.toFixed(2)}`, `"NET INCOME",${s.netIncome.toFixed(2)}`, `"SPLIT (/${s.splitDiv})",${s.finalSplit.toFixed(2)}`);
+        triggerDownload(new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8;" }), `${slugify(state.monthLabel)}_Income.csv`);
+        showToast("Exported CSV summary!", "success");
+      }
+
+      function triggerDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function loadJuneSample(withToast = true) {
+        const fp = { ...state.fixedPrices }, tsOpts = getTshirtOptions(fp);
+        const tsLbl = state.globalTshirtMode === "colored" ? tsOpts.colLabel : tsOpts.normLabel;
+        const tsP = state.globalTshirtMode === "colored" ? tsOpts.colPrice : tsOpts.normPrice;
+        const defP = () => ({ jersey: fp.jersey, tshirt: tsP, polo: fp.polo, shorts: fp.shorts, warmers: fp.warmers, banners: fp.banners });
+        const zeroP = () => ({ jersey: 0, tshirt: 0, polo: 0, shorts: 0, warmers: 0, banners: 0 });
+        const rows = [
+          ["JC PICKLEBALL", true, tsLbl, { jersey: 0, tshirt: 23, polo: 0, shorts: 0, warmers: 0, banners: 0 }, defP(), true],
+          ["ENB GAMEFARM", true, tsLbl, { jersey: 0, tshirt: 11, polo: 0, shorts: 0, warmers: 0, banners: 0 }, defP(), true],
+          ["LA SALLE", true, tsLbl, { jersey: 0, tshirt: 7, polo: 0, shorts: 0, warmers: 0, banners: 0 }, defP(), true],
+          ["STRIVED CALENDAR", true, tsOpts.normLabel, { jersey: 1, tshirt: 2, polo: 0, shorts: 2, warmers: 0, banners: 0 }, zeroP(), false],
+          ["HTV", true, tsLbl, { jersey: 43, tshirt: 0, polo: 0, shorts: 23, warmers: 0, banners: 0 }, defP(), true],
+          ["SOFTSERVE", true, tsLbl, { jersey: 0, tshirt: 6, polo: 0, shorts: 0, warmers: 0, banners: 0 }, defP(), true],
+          ["ASONG MILITAR", true, tsLbl, { jersey: 32, tshirt: 2, polo: 0, shorts: 2, warmers: 0, banners: 0 }, defP(), true],
+          ["YBAC", true, tsLbl, { jersey: 64, tshirt: 0, polo: 0, shorts: 32, warmers: 0, banners: 0 }, defP(), true],
+          ["SOFTSERVE", true, tsLbl, { jersey: 0, tshirt: 50, polo: 0, shorts: 0, warmers: 0, banners: 0 }, defP(), true],
+          ["WNC-IS (Batch 2)", true, tsLbl, { jersey: 3, tshirt: 0, polo: 0, shorts: 3, warmers: 0, banners: 0 }, defP(), true],
+          ["DIOTAYS", true, tsLbl, { jersey: 0, tshirt: 0, polo: 30, shorts: 0, warmers: 0, banners: 0 }, defP(), true],
+          ["THE PODIUM", true, tsLbl, { jersey: 0, tshirt: 0, polo: 21, shorts: 0, warmers: 0, banners: 0 }, defP(), true],
+          ["STRIVED X JSY", true, tsOpts.normLabel, { jersey: 19, tshirt: 0, polo: 0, shorts: 0, warmers: 0, banners: 0 }, zeroP(), false],
+          ["WNC-IS", true, tsLbl, { jersey: 32, tshirt: 5, polo: 0, shorts: 17, warmers: 0, banners: 0 }, defP(), true],
+          ["WNU-IS", true, tsLbl, { jersey: 44, tshirt: 0, polo: 0, shorts: 42, warmers: 0, banners: 0 }, defP(), true]
+        ];
+        state.monthLabel = "June 2026";
+        state.activeRecordId = null;
+        state.orders = rows.map(([team, enabled, tshirt_type, qtys, prices, use_default_prices]) => ({ id: genId(), team, enabled, tshirt_type, qtys, prices, use_default_prices, apply_free_rule: true }));
+        state.additionals = { qty: 165, price: Number(fp.additionals), note: "Jun 1-13: 21 | Jun 15-20: 10 | Jun 22-27: 134" };
+        state.materials = [{ id: genId(), label: "Materials Batch 1", amount: 38550 }];
+        state.electric = 3500; state.gas = 3000; state.wifi = 1700;
+        state.extraOtherExpenses = [];
+        state.selectedOrderId = null;
+        safeSetLS(STORAGE_KEYS.activeState, getSerializableState());
+        renderAll(true);
+        if (withToast) showToast("Loaded June 2026 sample", "success");
+      }
+
+      // RENDERING
+      function renderGlobalPricesBar() {
+        const tsOpts = getTshirtOptions(state.fixedPrices);
+        const sel = document.getElementById("global-tshirt-type");
+        sel.innerHTML = `<option value="normal">${escHtml(tsOpts.normLabel)}</option><option value="colored">${escHtml(tsOpts.colLabel)}</option>`;
+        sel.value = state.globalTshirtMode;
+        document.getElementById("global-prices-grid").innerHTML = GARMENT_KEYS.map((k) => {
+          const val = k === "tshirt" && state.globalTshirtMode === "colored" ? state.fixedPrices.colored_tshirt : state.fixedPrices[k];
+          return `<div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"><label for="gp-${k}" class="block text-[9px] font-bold text-slate-400 uppercase">${GARMENT_LABELS[k]}</label><input id="gp-${k}" type="number" min="0" step="any" value="${fmtNum(val)}" class="w-full text-xs font-mono-num font-bold text-slate-900 focus:outline-none" /></div>`;
+        }).join("");
+      }
+
+      function renderSideInputs() {
+        document.getElementById("month-label-input").value = state.monthLabel;
+        document.getElementById("add-qty-input").value = state.additionals.qty;
+        document.getElementById("add-price-input").value = fmtNum(state.additionals.price);
+        document.getElementById("exp-electric").value = fmtNum(state.electric);
+        document.getElementById("exp-gas").value = fmtNum(state.gas);
+        document.getElementById("exp-wifi").value = fmtNum(state.wifi);
+      }
+
+      function renderAll(syncInputs = false) {
+        if (syncInputs) { renderGlobalPricesBar(); renderSideInputs(); }
+        const s = computeSummary();
+
+        document.getElementById("kpi-qty").textContent = `${s.totalBilledQty.toLocaleString()} pcs`;
+        document.getElementById("kpi-qty-sub").textContent = `${s.sumTeamBilled.toLocaleString()} teams + ${s.addQty.toLocaleString()} add'l`;
+        document.getElementById("kpi-gross").textContent = fmtPHP(s.totalGrossSales);
+        document.getElementById("kpi-gross-sub").textContent = `Teams ${fmtPHP(s.sumTeamGross)}`;
+        document.getElementById("kpi-expenses").textContent = fmtPHP(s.totalExpenses);
+        document.getElementById("kpi-expenses-sub").textContent = `Payroll ${fmtPHP(s.sastre + s.ppc + s.artist)}`;
+        const netEl = document.getElementById("kpi-net");
+        netEl.textContent = fmtPHP(s.netIncome);
+        netEl.className = `text-xl sm:text-2xl font-bold font-mono-num mt-1 ${s.netIncome < 0 ? "text-rose-600" : "text-emerald-700"}`;
+        document.getElementById("kpi-margin-sub").textContent = `Margin: ${s.marginPct.toFixed(1)}%`;
+        document.getElementById("kpi-split-label").textContent = `Split (÷ ${s.splitDiv})`;
+        document.getElementById("kpi-split").textContent = fmtPHP(s.finalSplit);
+        document.getElementById("kpi-split-sub").textContent = s.splitDiv === 2 ? "50% per partner" : `${(100 / s.splitDiv).toFixed(1)}% per partner`;
+
+        document.getElementById("active-teams-badge").textContent = `${s.paidTeams} Paid`;
+        const ub = document.getElementById("unpaid-teams-badge");
+        ub.classList.toggle("hidden", s.unpaidTeams === 0);
+        ub.textContent = `${s.unpaidTeams} Unpaid`;
+        document.getElementById("archive-count-badge").textContent = String(archive.length);
+
+        document.getElementById("add-total-display").textContent = fmtPHP(s.addTotal);
+        const noteEl = document.getElementById("add-note-display");
+        noteEl.textContent = state.additionals.note || "No file imported yet";
+        noteEl.title = state.additionals.note || "";
+
+        document.getElementById("desc-sastre").textContent = `Paid Billed Qty × ₱${fmtNum(state.rates.sastre)}`;
+        document.getElementById("desc-ppc").textContent = `Paid Billed Qty × ₱${fmtNum(state.rates.ppc)}`;
+        document.getElementById("desc-artist").textContent = (state.rates.artist_zero_when_empty !== false && s.totalBilledQty === 0)
+          ? "Paused at 0 pcs (applies when qty > 0)"
+          : `(Qty ÷ ${fmtNum(state.rates.artist_div)}) × ₱${fmtNum(state.rates.artist_mult)} + ₱${Number(state.rates.artist_base).toLocaleString()}`;
+        document.getElementById("val-sastre").textContent = fmtPHP(s.sastre);
+        document.getElementById("val-ppc").textContent = fmtPHP(s.ppc);
+        document.getElementById("val-artist").textContent = fmtPHP(s.artist);
+
+        document.getElementById("other-total-display").textContent = fmtPHP(s.otherTotal);
+        document.getElementById("mat-total-display").textContent = fmtPHP(s.matTotal);
+
+        document.getElementById("reconciliation-bar").innerHTML = `
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600">
+            <span>Teams <strong class="font-mono-num text-slate-900">${fmtPHP(s.sumTeamGross)}</strong></span>
+            <span class="text-slate-300">+</span>
+            <span>Additionals <strong class="font-mono-num text-slate-900">${fmtPHP(s.addTotal)}</strong></span>
+            <span class="text-slate-300">−</span>
+            <span>Payroll <strong class="font-mono-num text-slate-900">${fmtPHP(s.sastre + s.ppc + s.artist)}</strong></span>
+            <span class="text-slate-300">−</span>
+            <span>Materials <strong class="font-mono-num text-slate-900">${fmtPHP(s.matTotal)}</strong></span>
+            <span class="text-slate-300">−</span>
+            <span>Other <strong class="font-mono-num text-slate-900">${fmtPHP(s.otherTotal)}</strong></span>
+          </div>
+          <div class="flex items-center gap-3 font-mono-num">
+            <span class="text-slate-500">Net <strong class="${s.netIncome < 0 ? "text-rose-600" : "text-emerald-700"} text-sm">${fmtPHP(s.netIncome)}</strong></span>
+            <span class="text-slate-300">|</span>
+            <span class="text-slate-500">Split/${s.splitDiv} <strong class="text-slate-900 text-sm">${fmtPHP(s.finalSplit)}</strong></span>
+          </div>`;
+
+        renderOrdersTable(s);
+        renderCustomExpensesList();
+        renderMaterialsList();
+        if (activeTab === "analytics") renderCharts(s);
+        if (activeTab === "report") renderReport(s);
+
+        safeSetLS(STORAGE_KEYS.activeState, getSerializableState());
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function getFilteredOrders() {
+        const q = (document.getElementById("team-search-input")?.value || "").trim().toLowerCase();
+        const f = document.getElementById("team-filter-select")?.value || "all";
+        return state.orders.filter((o) => {
+          if (q && !o.team.toLowerCase().includes(q)) return false;
+          const isPaid = o.enabled !== false;
+          const isInt = GARMENT_KEYS.every((k) => Math.abs(Number(o.prices[k]) || 0) < 1e-6);
+          if (f === "paid" && (!isPaid || isInt)) return false;
+          if (f === "unpaid" && isPaid) return false;
+          if (f === "internal" && !isInt) return false;
+          if (f === "colored" && !String(o.tshirt_type || "").toLowerCase().includes("colored")) return false;
+          return true;
+        });
+      }
+
+      function renderOrdersTable(s) {
+        const tbody = document.getElementById("orders-tbody");
+        const filtered = getFilteredOrders();
+        if (!filtered.length) {
+          tbody.innerHTML = `<tr><td colspan="13" class="py-14 text-center text-slate-400 font-sans text-xs">${state.orders.length === 0 ? 'No teams yet. Click <strong>Add Team</strong> or <strong>Import</strong> to get started.' : 'No teams match your filter.'}</td></tr>`;
+        } else {
+          tbody.innerHTML = filtered.map((o) => {
+            const isPaid = o.enabled !== false;
+            const c = computeOrderRow(o);
+            const tsQty = parseInt(o.qtys.tshirt, 10) || 0;
+            const isCol = String(o.tshirt_type || "").toLowerCase().includes("colored");
+            const isInt = GARMENT_KEYS.every((k) => Math.abs(Number(o.prices[k]) || 0) < 1e-6);
+            const cls = [!isPaid ? "table-row-unpaid" : "bg-white hover:bg-slate-50/90", o.id === state.selectedOrderId ? "table-row-selected" : "", "transition cursor-pointer"].join(" ");
+
+            const pill = !isPaid
+              ? `<button type="button" data-action="toggle-paid" data-id="${o.id}" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 hover:bg-rose-200 font-sans whitespace-nowrap">Unpaid</button>`
+              : isInt
+                ? `<button type="button" data-action="toggle-paid" data-id="${o.id}" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 font-sans whitespace-nowrap">Internal</button>`
+                : `<button type="button" data-action="toggle-paid" data-id="${o.id}" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/80 font-sans whitespace-nowrap">Paid</button>`;
+
+            const totalCell = !isPaid
+              ? `<span class="text-rose-700 italic text-[11px]">Excluded</span>`
+              : isInt
+                ? `<span class="text-slate-400">₱0.00</span>`
+                : `<span class="font-semibold text-slate-900">${fmtPHP(c.total)}</span>`;
+
+            return `<tr data-row-id="${o.id}" class="${cls}">
+              <td class="py-3 px-4 text-left">${pill}</td>
+              <td class="py-3 px-3 text-left font-sans font-semibold whitespace-nowrap ${!isPaid ? "line-through opacity-75" : "text-slate-900"}">${escHtml(o.team)}</td>
+              <td class="py-3 px-2.5 text-left font-sans text-[11px] whitespace-nowrap ${isCol && tsQty > 0 ? "text-sky-700 font-semibold" : "text-slate-500"}">${tsQty > 0 ? escHtml(o.tshirt_type) : "—"}</td>
+              <td class="py-3 px-2 text-right ${o.qtys.jersey ? "text-slate-900" : "text-slate-300"}">${o.qtys.jersey || 0}</td>
+              <td class="py-3 px-2 text-right ${tsQty ? "text-slate-900" : "text-slate-300"}">${tsQty}</td>
+              <td class="py-3 px-2 text-right ${o.qtys.polo ? "text-slate-900" : "text-slate-300"}">${o.qtys.polo || 0}</td>
+              <td class="py-3 px-2 text-right ${o.qtys.shorts ? "text-slate-900" : "text-slate-300"}">${o.qtys.shorts || 0}</td>
+              <td class="py-3 px-2 text-right ${o.qtys.warmers ? "text-slate-900" : "text-slate-300"}">${o.qtys.warmers || 0}</td>
+              <td class="py-3 px-2 text-right ${o.qtys.banners ? "text-slate-900" : "text-slate-300"}">${o.qtys.banners || 0}</td>
+              <td class="py-3 px-2 text-right text-slate-400">${isPaid ? c.free : 0}</td>
+              <td class="py-3 px-2 text-right font-semibold">${isPaid ? c.billed : 0}</td>
+              <td class="py-3 px-4 text-right whitespace-nowrap">${totalCell}</td>
+              <td class="py-3 px-4 text-right whitespace-nowrap no-print">
+                <div class="inline-flex items-center gap-0.5">
+                  <button type="button" data-action="edit" data-id="${o.id}" title="Edit" class="p-1.5 rounded-lg hover:bg-slate-200/70 text-slate-500 hover:text-slate-900"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                  <button type="button" data-action="duplicate" data-id="${o.id}" title="Duplicate" class="p-1.5 rounded-lg hover:bg-slate-200/70 text-slate-500 hover:text-slate-900"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                  <button type="button" data-action="delete" data-id="${o.id}" title="Delete" class="p-1.5 rounded-lg hover:bg-rose-100 text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </td>
+            </tr>`;
+          }).join("");
+        }
+
+        document.getElementById("orders-tfoot").innerHTML = `<tr>
+          <td class="py-3 px-4 text-left font-sans text-[10px] uppercase text-slate-500">Totals</td>
+          <td class="py-3 px-3 text-left font-sans text-xs">${s.paidTeams} active team${s.paidTeams !== 1 ? "s" : ""}</td>
+          <td class="py-3 px-2.5"></td>
+          <td class="py-3 px-2 text-right">${s.colSums.jersey}</td>
+          <td class="py-3 px-2 text-right">${s.colSums.tshirt}</td>
+          <td class="py-3 px-2 text-right">${s.colSums.polo}</td>
+          <td class="py-3 px-2 text-right">${s.colSums.shorts}</td>
+          <td class="py-3 px-2 text-right">${s.colSums.warmers}</td>
+          <td class="py-3 px-2 text-right">${s.colSums.banners}</td>
+          <td class="py-3 px-2 text-right text-slate-500">${s.sumFree}</td>
+          <td class="py-3 px-2 text-right">${s.sumTeamBilled}</td>
+          <td class="py-3 px-4 text-right text-slate-900">${fmtPHP(s.sumTeamGross)}</td>
+          <td class="no-print"></td>
+        </tr>`;
+      }
+
+      function renderCustomExpensesList() {
+        const wrap = document.getElementById("custom-other-list");
+        wrap.innerHTML = !state.extraOtherExpenses.length
+          ? `<div class="text-xs text-slate-400 italic py-1">No custom expenses added.</div>`
+          : state.extraOtherExpenses.map((e) => `<div class="flex items-center justify-between gap-2 bg-slate-50 rounded-lg px-3 py-2 text-xs"><span class="truncate font-medium text-slate-700">${escHtml(e.label)}</span><div class="flex items-center gap-2 shrink-0"><span class="font-mono-num font-bold text-slate-900">${fmtPHP(e.amount)}</span><button type="button" data-del-other="${e.id}" class="text-slate-400 hover:text-rose-600"><i data-lucide="x" class="w-3.5 h-3.5"></i></button></div></div>`).join("");
+      }
+
+      function renderMaterialsList() {
+        const wrap = document.getElementById("materials-list");
+        wrap.innerHTML = !state.materials.length
+          ? `<div class="text-xs text-slate-400 italic py-1">No materials batches yet.</div>`
+          : state.materials.map((m) => `<div class="flex items-center justify-between gap-2 bg-slate-50 rounded-lg px-3 py-2 text-xs"><span class="truncate font-medium text-slate-700">${escHtml(m.label)}</span><div class="flex items-center gap-2 shrink-0"><input type="number" min="0" step="any" data-edit-mat="${m.id}" value="${fmtNum(m.amount)}" class="w-28 text-right font-mono-num font-bold text-slate-900 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs focus:outline-none" /><button type="button" data-del-mat="${m.id}" class="text-slate-400 hover:text-rose-600"><i data-lucide="x" class="w-3.5 h-3.5"></i></button></div></div>`).join("");
+      }
+
+      function renderCharts(s) {
+        if (!window.Chart) return;
+        const destroy = (k) => { if (charts[k]) { charts[k].destroy(); charts[k] = null; } };
+        destroy("expenses");
+        charts.expenses = new Chart(document.getElementById("chart-expenses"), {
+          type: "doughnut",
+          data: { labels: ["Materials", "Sastre", "Print/Press/Cut", "Artist", "Other"], datasets: [{ data: [s.matTotal, s.sastre, s.ppc, s.artist, s.otherTotal], backgroundColor: ["#f59e0b", "#0ea5e9", "#6366f1", "#8b5cf6", "#ef4444"], borderWidth: 2, borderColor: "#fff" }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: (ctx) => `${ctx.label}: ${fmtPHP(ctx.raw)}` } } } }
+        });
+        destroy("garments");
+        charts.garments = new Chart(document.getElementById("chart-garments"), {
+          type: "bar",
+          data: { labels: ["Jersey", "T-Shirt", "Polo", "Shorts", "Warmers", "Banners", "Additionals"], datasets: [{ data: [s.colSums.jersey, s.colSums.tshirt, s.colSums.polo, s.colSums.shorts, s.colSums.warmers, s.colSums.banners, s.addQty], backgroundColor: ["#0f172a", "#0284c7", "#38bdf8", "#0f766e", "#6366f1", "#94a3b8", "#eab308"], borderRadius: 6 }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+        });
+        destroy("teams");
+        const top = state.orders.filter((o) => o.enabled !== false).map((o) => ({ label: o.team, val: computeOrderRow(o).total })).filter((x) => x.val > 0);
+        if (s.addTotal > 0) top.push({ label: "ADDITIONALS", val: s.addTotal });
+        top.sort((a, b) => b.val - a.val);
+        const t8 = top.slice(0, 8);
+        charts.teams = new Chart(document.getElementById("chart-teams"), {
+          type: "bar",
+          data: { labels: t8.map((x) => x.label), datasets: [{ data: t8.map((x) => x.val), backgroundColor: "#0f172a", borderRadius: 5 }] },
+          options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => fmtPHP(ctx.raw) } } }, scales: { x: { beginAtZero: true } } }
+        });
+        destroy("trend");
+        const hint = document.getElementById("trend-empty-hint");
+        if (hint) hint.classList.toggle("hidden", archive.length >= 2);
+        const tr = [...archive].sort((a, b) => (parseInt(a.year, 10) || 0) - (parseInt(b.year, 10) || 0) || MONTH_NAMES.indexOf(a.month) - MONTH_NAMES.indexOf(b.month));
+        if (!tr.length) tr.push({ label: state.monthLabel || "Current", summary_meta: { gross_sales: s.totalGrossSales, net_income: s.netIncome } });
+        charts.trend = new Chart(document.getElementById("chart-trend"), {
+          type: "line",
+          data: { labels: tr.map((r) => r.label), datasets: [{ label: "Gross Sales", data: tr.map((r) => r.summary_meta?.gross_sales || 0), borderColor: "#0284c7", backgroundColor: "#0284c718", tension: 0.25, fill: true }, { label: "Net Income", data: tr.map((r) => r.summary_meta?.net_income || 0), borderColor: "#16a34a", backgroundColor: "#16a34a18", tension: 0.25, fill: true }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${fmtPHP(ctx.raw)}` } } }, scales: { y: { beginAtZero: true } } }
+        });
+      }
+
+      function renderReport(s) {
+        document.getElementById("report-month-label").textContent = state.monthLabel || "Monthly Income";
+        document.getElementById("report-generated-at").textContent = `Generated ${new Date().toLocaleString()}`;
+        const paidRows = state.orders.filter((o) => o.enabled !== false);
+        const unpaidRows = state.orders.filter((o) => o.enabled === false);
+        document.getElementById("report-body").innerHTML = `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="border border-slate-200 rounded-xl p-3.5"><div class="text-[10px] font-bold uppercase text-slate-400">Paid Billed Qty</div><div class="text-lg font-bold font-mono-num mt-0.5">${s.totalBilledQty.toLocaleString()} pcs</div></div>
+            <div class="border border-slate-200 rounded-xl p-3.5"><div class="text-[10px] font-bold uppercase text-slate-400">Gross Sales</div><div class="text-lg font-bold font-mono-num mt-0.5">${fmtPHP(s.totalGrossSales)}</div></div>
+            <div class="border border-slate-200 rounded-xl p-3.5"><div class="text-[10px] font-bold uppercase text-slate-400">Total Expenses</div><div class="text-lg font-bold font-mono-num mt-0.5">${fmtPHP(s.totalExpenses)}</div></div>
+            <div class="border border-emerald-200 bg-emerald-50/50 rounded-xl p-3.5"><div class="text-[10px] font-bold uppercase text-emerald-700">Net Income</div><div class="text-lg font-bold font-mono-num text-emerald-700 mt-0.5">${fmtPHP(s.netIncome)}</div></div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="border border-slate-200 rounded-xl p-4">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Expenses Breakdown</h3>
+              <table class="w-full text-xs font-mono-num"><tbody class="divide-y divide-slate-100">
+                <tr><td class="py-1.5 font-sans">Materials</td><td class="py-1.5 text-right">${fmtPHP(s.matTotal)}</td></tr>
+                <tr><td class="py-1.5 font-sans">Sastre</td><td class="py-1.5 text-right">${fmtPHP(s.sastre)}</td></tr>
+                <tr><td class="py-1.5 font-sans">Print, Press &amp; Cut</td><td class="py-1.5 text-right">${fmtPHP(s.ppc)}</td></tr>
+                <tr><td class="py-1.5 font-sans">Artist</td><td class="py-1.5 text-right">${fmtPHP(s.artist)}</td></tr>
+                <tr><td class="py-1.5 font-sans">Other Expenses</td><td class="py-1.5 text-right">${fmtPHP(s.otherTotal)}</td></tr>
+                <tr class="font-bold border-t border-slate-200"><td class="py-2 font-sans">Total Expenses</td><td class="py-2 text-right">${fmtPHP(s.totalExpenses)}</td></tr>
+              </tbody></table>
+            </div>
+            <div class="bg-slate-900 text-white rounded-xl p-5 flex flex-col justify-between">
+              <div class="space-y-2 text-xs">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Profit Split</h3>
+                <div class="flex justify-between"><span>Gross Sales</span><span class="font-mono-num">${fmtPHP(s.totalGrossSales)}</span></div>
+                <div class="flex justify-between"><span>Less: Total Expenses</span><span class="font-mono-num text-rose-300">−${fmtPHP(s.totalExpenses)}</span></div>
+                <div class="flex justify-between pt-2 border-t border-slate-700 font-bold text-sm"><span>Net Income</span><span class="font-mono-num text-emerald-300">${fmtPHP(s.netIncome)}</span></div>
+              </div>
+              <div class="mt-5 pt-3 border-t border-slate-700 flex items-center justify-between">
+                <span class="text-xs text-slate-400 uppercase font-semibold">Per Partner (÷ ${s.splitDiv})</span>
+                <span class="text-2xl font-bold font-mono-num">${fmtPHP(s.finalSplit)}</span>
+              </div>
+            </div>
+          </div>
+          <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <div class="bg-slate-50 border-b border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-700">Paid Orders (${paidRows.length}) + Additionals</div>
+            <table class="w-full text-xs font-mono-num">
+              <thead class="text-slate-400 text-[10px] uppercase border-b border-slate-100"><tr><th class="py-2 px-4 text-left">Team</th><th class="py-2 px-2 text-right">Free</th><th class="py-2 px-2 text-right">Billed</th><th class="py-2 px-4 text-right">Amount</th></tr></thead>
+              <tbody class="divide-y divide-slate-100">
+                ${paidRows.map((o) => { const c = computeOrderRow(o); return `<tr><td class="py-2 px-4 font-sans">${escHtml(o.team)}</td><td class="py-2 px-2 text-right">${c.free}</td><td class="py-2 px-2 text-right">${c.billed}</td><td class="py-2 px-4 text-right">${fmtPHP(c.total)}</td></tr>`; }).join("")}
+                ${s.addQty > 0 || s.addPrice > 0 ? `<tr class="bg-amber-50/70 font-bold"><td class="py-2 px-4 font-sans">ADDITIONALS</td><td class="py-2 px-2 text-right">0</td><td class="py-2 px-2 text-right">${s.addQty}</td><td class="py-2 px-4 text-right">${fmtPHP(s.addTotal)}</td></tr>` : ""}
+              </tbody>
+            </table>
+          </div>
+          ${unpaidRows.length ? `<div class="border border-rose-200 bg-rose-50/60 rounded-xl p-3.5 text-xs text-rose-800"><strong>Excluded Unpaid (${unpaidRows.length}):</strong> ${unpaidRows.map((o) => escHtml(o.team)).join(", ")}</div>` : ""}`;
+      }
+
+      // MODALS & TOASTS
+      const showModal = (id) => { const e = document.getElementById(id); e.classList.remove("hidden"); e.classList.add("flex"); if (window.lucide) lucide.createIcons(); };
+      const hideModal = (id) => { const e = document.getElementById(id); e.classList.add("hidden"); e.classList.remove("flex"); };
+
+      function showToast(msg, type = "info") {
+        const map = { success: "bg-emerald-700 text-white", error: "bg-rose-700 text-white", warning: "bg-amber-600 text-white", info: "bg-slate-900 text-white" };
+        const el = document.createElement("div");
+        el.className = `px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium transition-all duration-300 ${map[type] || map.info}`;
+        el.textContent = msg;
+        document.getElementById("toast-container").appendChild(el);
+        setTimeout(() => { el.style.opacity = "0"; el.style.transform = "translateY(8px)"; setTimeout(() => el.remove(), 300); }, 3000);
+      }
+
+      function openConfirm(title, msg, buttons) {
+        document.getElementById("confirm-title").textContent = title;
+        document.getElementById("confirm-msg").textContent = msg;
+        const wrap = document.getElementById("confirm-actions");
+        wrap.innerHTML = "";
+        buttons.forEach((b) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = b.className || "px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-medium text-slate-700";
+          btn.textContent = b.label;
+          btn.addEventListener("click", () => { hideModal("modal-confirm"); if (b.onClick) b.onClick(); });
+          wrap.appendChild(btn);
+        });
+        showModal("modal-confirm");
+      }
+
+      function switchTab(tab) {
+        activeTab = tab;
+        document.querySelectorAll(".nav-tab").forEach((b) => b.classList.toggle("active", b.getAttribute("data-tab") === tab));
+        document.querySelectorAll(".nav-tab-mob").forEach((b) => {
+          const on = b.getAttribute("data-tab") === tab;
+          b.classList.toggle("bg-slate-900", on); b.classList.toggle("text-white", on); b.classList.toggle("font-semibold", on);
+          b.classList.toggle("text-slate-600", !on); b.classList.toggle("font-medium", !on);
+        });
+        ["orders", "costs", "analytics", "report"].forEach((t) => document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab));
+        document.getElementById("kpi-strip").classList.toggle("hidden", tab === "report");
+        const s = computeSummary();
+        if (tab === "analytics") renderCharts(s);
+        if (tab === "report") renderReport(s);
+      }
+
+      function openTeamModal(orderId = null) {
+        editingOrderId = orderId;
+        const tsOpts = getTshirtOptions(state.fixedPrices);
+        const o = !orderId ? {
+          team: "", enabled: true, apply_free_rule: true,
+          qtys: { jersey: 0, tshirt: 0, polo: 0, shorts: 0, warmers: 0, banners: 0 },
+          prices: { jersey: state.fixedPrices.jersey, tshirt: state.globalTshirtMode === "colored" ? tsOpts.colPrice : tsOpts.normPrice, polo: state.fixedPrices.polo, shorts: state.fixedPrices.shorts, warmers: state.fixedPrices.warmers, banners: state.fixedPrices.banners }
+        } : state.orders.find((x) => x.id === orderId);
+        if (!o) return;
+        document.getElementById("modal-team-title").textContent = !orderId ? "Add Team" : `Edit Team`;
+        document.getElementById("tm-name").value = o.team;
+        document.getElementById("tm-enabled").checked = o.enabled !== false;
+        document.getElementById("tm-free").checked = o.apply_free_rule !== false;
+        const tsSel = document.getElementById("tm-tshirt-type");
+        tsSel.innerHTML = `<option value="normal">${escHtml(tsOpts.normLabel)}</option><option value="colored">${escHtml(tsOpts.colLabel)}</option><option value="custom">Custom</option>`;
+        tsSel.value = Math.abs((Number(o.prices.tshirt) || 0) - tsOpts.colPrice) < 1e-6 ? "colored" : Math.abs((Number(o.prices.tshirt) || 0) - tsOpts.normPrice) < 1e-6 ? "normal" : "custom";
+        document.getElementById("tm-garments-tbody").innerHTML = GARMENT_KEYS.map((k) => `<tr><td class="py-2 px-3 font-semibold text-slate-700">${GARMENT_LABELS[k]}</td><td class="py-1.5 px-3 text-center"><input id="tm-qty-${k}" type="number" min="0" step="1" value="${parseInt(o.qtys[k], 10) || 0}" class="w-24 border border-slate-200 rounded-lg px-2 py-1 text-center font-mono-num font-bold focus:outline-none" /></td><td class="py-1.5 px-3 text-center"><input id="tm-price-${k}" type="number" min="0" step="any" value="${fmtNum(o.prices[k])}" class="w-28 border border-slate-200 rounded-lg px-2 py-1 text-right font-mono-num font-bold focus:outline-none" /></td></tr>`).join("");
+        showModal("modal-team");
+        setTimeout(() => document.getElementById("tm-name").focus(), 40);
+      }
+
+      function openSettingsModal() {
+        const pFields = [["jersey", "Jersey"], ["tshirt", "Normal T-Shirt"], ["colored_tshirt", "Colored T-Shirt"], ["polo", "Polo"], ["shorts", "Shorts"], ["warmers", "Warmers"], ["banners", "Banners"], ["additionals", "Additionals"]];
+        const rFields = [["sastre", "Sastre / Pc (₱)"], ["ppc", "Print, Press & Cut / Pc (₱)"], ["artist_div", "Artist Divisor (pcs)"], ["artist_mult", "Artist Bonus (₱)"], ["artist_base", "Artist Base Pay (₱)"]];
+        document.getElementById("settings-prices-fields").innerHTML = pFields.map(([k, l]) => `<div class="flex items-center justify-between gap-2"><label for="sp-${k}" class="text-xs text-slate-700">${l}</label><input id="sp-${k}" type="number" min="0" step="any" value="${fmtNum(state.fixedPrices[k])}" class="w-28 border border-slate-200 rounded-lg px-2.5 py-1 text-right font-mono-num text-xs font-bold focus:outline-none" /></div>`).join("");
+        document.getElementById("settings-rates-fields").innerHTML = rFields.map(([k, l]) => `<div class="flex items-center justify-between gap-2"><label for="sr-${k}" class="text-xs text-slate-700">${l}</label><input id="sr-${k}" type="number" min="0" step="any" value="${fmtNum(state.rates[k])}" class="w-28 border border-slate-200 rounded-lg px-2.5 py-1 text-right font-mono-num text-xs font-bold focus:outline-none" /></div>`).join("");
+        document.getElementById("sr-artist-zero-empty").checked = state.rates.artist_zero_when_empty !== false;
+        showModal("modal-settings");
+      }
+
+      function saveCurrentToArchive() {
+        const label = (state.monthLabel || "").trim() || `${MONTH_NAMES[new Date().getMonth()]} ${new Date().getFullYear()}`;
+        const { yearStr, monthStr } = parseYearAndMonth(label);
+        const existing = archive.find((r) => r.year === yearStr && r.month === monthStr && r.label.toLowerCase() === label.toLowerCase());
+        const doSave = (overwriteId = null, customLabel = label) => {
+          const payload = getSerializableState(); payload.month_label = customLabel;
+          const rec = { id: overwriteId || genId(), year: yearStr, month: monthStr, label: customLabel, saved_at: new Date().toISOString().slice(0, 16).replace("T", " "), summary_meta: payload.summary_meta, data: payload };
+          if (overwriteId) { const i = archive.findIndex((r) => r.id === overwriteId); if (i >= 0) archive[i] = rec; else archive.unshift(rec); } else archive.unshift(rec);
+          state.activeRecordId = rec.id;
+          safeSetLS(STORAGE_KEYS.archive, archive);
+          renderAll();
+          showToast(`Saved "${customLabel}"`, "success");
+        };
+        if (existing) {
+          openConfirm("Update Saved Record?", `A record already exists for ${monthStr} ${yearStr} ("${existing.label}").`, [
+            { label: "Cancel" },
+            { label: "Save Copy", className: "px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800", onClick: () => doSave(null, `${label} (${new Date().toTimeString().slice(0, 8).replace(/:/g, "")})`) },
+            { label: "Overwrite", className: "px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold", onClick: () => doSave(existing.id, label) }
+          ]);
+        } else doSave(null, label);
+      }
+
+      function openArchiveModal() {
+        const years = [...new Set(archive.map((r) => r.year))].sort((a, b) => b.localeCompare(a));
+        document.getElementById("arch-year-filter").innerHTML = `<option value="ALL">All Years</option>` + years.map((y) => `<option value="${y}">${y}</option>`).join("");
+        populateArchiveMonths();
+        showModal("modal-archive");
+      }
+      function populateArchiveMonths() {
+        const y = document.getElementById("arch-year-filter").value;
+        const ms = [...new Set(archive.filter((r) => y === "ALL" || r.year === y).map((r) => r.month))].sort((a, b) => MONTH_NAMES.indexOf(a) - MONTH_NAMES.indexOf(b));
+        document.getElementById("arch-month-filter").innerHTML = `<option value="ALL">All Months</option>` + ms.map((m) => `<option value="${m}">${m}</option>`).join("");
+        renderArchiveTable();
+      }
+      function renderArchiveTable() {
+        const y = document.getElementById("arch-year-filter").value, m = document.getElementById("arch-month-filter").value;
+        const list = archive.filter((r) => (y === "ALL" || r.year === y) && (m === "ALL" || r.month === m));
+        document.getElementById("archive-count-text").textContent = `${list.length} saved record(s)`;
+        document.getElementById("archive-empty").classList.toggle("hidden", list.length > 0);
+        document.getElementById("archive-tbody").innerHTML = list.map((r) => {
+          const sm = r.summary_meta || {};
+          return `<tr class="hover:bg-slate-50"><td class="py-2.5 px-3 text-center">${escHtml(r.year)}</td><td class="py-2.5 px-3 font-sans">${escHtml(r.month)}</td><td class="py-2.5 px-3 font-sans font-semibold text-slate-900">${escHtml(r.label)}</td><td class="py-2.5 px-2 text-center">${sm.paid_teams ?? "—"}</td><td class="py-2.5 px-2 text-right">${(sm.billed_qty ?? 0).toLocaleString()}</td><td class="py-2.5 px-3 text-right">${fmtPHP(sm.gross_sales || 0)}</td><td class="py-2.5 px-3 text-right font-bold ${(sm.net_income || 0) < 0 ? "text-rose-600" : "text-emerald-700"}">${fmtPHP(sm.net_income || 0)}</td><td class="py-2.5 px-3 text-center text-slate-400 text-[11px]">${escHtml(r.saved_at)}</td><td class="py-2.5 px-3 text-center"><div class="inline-flex items-center gap-1"><button type="button" data-arch-load="${r.id}" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-sans font-semibold">Load</button><button type="button" data-arch-dl="${r.id}" title="Download JSON" class="p-1 rounded hover:bg-slate-200 text-slate-500"><i data-lucide="download" class="w-3.5 h-3.5"></i></button><button type="button" data-arch-del="${r.id}" title="Delete" class="p-1 rounded hover:bg-rose-100 text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></div></td></tr>`;
+        }).join("");
+        if (window.lucide) lucide.createIcons();
+      }
+
+      // IMPORTS
+      async function handleTeamDocxFile(file) {
+        if (!file) return;
+        const namesOnly = document.getElementById("import-mode-select").value === "Team Name Only";
+        try {
+          const imp = await parseMainListDocx(file, namesOnly);
+          if (!imp.length) return showToast("No teams found in that .docx file.", "warning");
+          pushUndoSnapshot(); state.orders = imp; state.activeRecordId = null; state.selectedOrderId = null;
+          hideModal("modal-import"); switchTab("orders"); renderAll();
+          showToast(`Imported ${imp.length} teams from ${file.name}`, "success");
+        } catch (err) { showToast(`Import error: ${err.message}`, "error"); }
+      }
+      async function handleAdditionalsDocxFile(file) {
+        if (!file) return;
+        try {
+          const { totalQty, details } = await parseAdditionalsDocx(file);
+          if (!totalQty) return showToast("No garment totals found in that .docx file.", "warning");
+          pushUndoSnapshot(); state.additionals.qty = totalQty; state.additionals.note = `Imported (${file.name}): ${details}`;
+          hideModal("modal-import"); renderAll(true);
+          showToast(`Imported ${totalQty} additional pcs`, "success");
+        } catch (err) { showToast(`Import error: ${err.message}`, "error"); }
+      }
+      async function handleJsonImportFile(file) {
+        if (!file) return;
+        try {
+          const data = JSON.parse(await file.text());
+          const label = data.month_label || file.name.replace(/\.json$/i, "");
+          const { yearStr, monthStr } = parseYearAndMonth(label);
+          const rec = { id: genId(), year: yearStr, month: monthStr, label, saved_at: new Date().toISOString().slice(0, 16).replace("T", " "), summary_meta: data.summary_meta || { paid_teams: 0, billed_qty: 0, gross_sales: 0, net_income: 0 }, data };
+          archive.unshift(rec); safeSetLS(STORAGE_KEYS.archive, archive);
+          applyLoadedState(data, rec.id); hideModal("modal-import"); populateArchiveMonths();
+          showToast(`Imported "${label}"`, "success");
+        } catch (err) { showToast(`Invalid JSON: ${err.message}`, "error"); }
+      }
+
+      // PORTRAIT STATEMENT IMAGE GENERATOR (NATIVE CANVAS — MOBILE-OPTIMIZED 1080px WIDE)
+      let currentImgTheme = "light";
+
+      function roundRectPath(ctx, x, y, w, h, r) {
+        const rad = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rad, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rad);
+        ctx.arcTo(x + w, y + h, x, y + h, rad);
+        ctx.arcTo(x, y + h, x, y, rad);
+        ctx.arcTo(x, y, x + w, y, rad);
+        ctx.closePath();
+      }
+
+      function renderStatementImage() {
+        const canvas = document.getElementById("statement-canvas");
+        if (!canvas) return;
+        const s = computeSummary();
+        const showExpenses = document.getElementById("img-opt-expenses").checked;
+        const showTeams = document.getElementById("img-opt-teams").checked;
+        const showSplit = document.getElementById("img-opt-split").checked;
+        const showUnpaid = document.getElementById("img-opt-unpaid").checked;
+        const isDark = currentImgTheme === "dark";
+
+        const W = 1080;
+        const pad = 64;
+        const innerW = W - pad * 2;
+        const paidRows = state.orders.filter((o) => o.enabled !== false);
+        const hasAdd = s.addQty > 0 || s.addPrice > 0;
+        const teamLineCount = paidRows.length + (hasAdd ? 1 : 0);
+
+        // Build expense lines
+        const expenseLines = [
+          { label: "Materials", value: s.matTotal },
+          { label: "Sastre Payroll", value: s.sastre },
+          { label: "Print, Press & Cut", value: s.ppc },
+          { label: "Artist Payroll", value: s.artist },
+          { label: "Utilities & Other", value: s.otherTotal }
+        ];
+
+        // Calculate dynamic height accurately
+        let H = 64; // top pad
+        H += 168; // header card
+        H += 36;  // gap
+        H += 260; // KPI 2x2 grid
+        H += 36;  // gap
+        H += 160; // Net Income + bar card
+        if (showSplit) H += 32 + 128; // Split card
+        if (showExpenses) H += 36 + (90 + expenseLines.length * 60 + 24);
+        if (showTeams) H += 36 + (110 + Math.max(1, teamLineCount) * 56 + 24);
+        if (showUnpaid && s.unpaidTeams > 0) H += 28 + 64;
+        H += 96; // footer + bottom pad
+
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext("2d");
+
+        // Palette
+        const bg = isDark ? "#0b1120" : "#f1f5f9";
+        const card = isDark ? "#131c31" : "#ffffff";
+        const cardBorder = isDark ? "#24324d" : "#e2e8f0";
+        const ink = isDark ? "#f8fafc" : "#0f172a";
+        const muted = isDark ? "#94a3b8" : "#64748b";
+        const divider = isDark ? "#1f2b44" : "#f1f5f9";
+        const accentGreen = isDark ? "#34d399" : "#047857";
+        const accentGreenBg = isDark ? "#064e3b55" : "#ecfdf5";
+        const accentGreenBorder = isDark ? "#059669" : "#a7f3d0";
+        const accentRed = isDark ? "#f87171" : "#be123c";
+        const fontSans = 'Inter, "Segoe UI", system-ui, -apple-system, sans-serif';
+        const fontMono = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+
+        // Background
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        let y = 64;
+
+        // Helper: draw card
+        const drawCard = (x, cy, w, h, fill = card, stroke = cardBorder, radius = 28) => {
+          roundRectPath(ctx, x, cy, w, h, radius);
+          ctx.fillStyle = fill;
+          ctx.fill();
+          if (stroke) {
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = stroke;
+            ctx.stroke();
+          }
+        };
+
+        // 1. HEADER BANNER
+        drawCard(pad, y, innerW, 168, isDark ? "#1e293b" : "#0f172a", null, 30);
+        ctx.fillStyle = "#38bdf8";
+        ctx.font = `700 22px ${fontSans}`;
+        ctx.textAlign = "left";
+        ctx.fillText("MONTHLY INCOME STATEMENT", pad + 44, y + 60);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `800 50px ${fontSans}`;
+        ctx.fillText(state.monthLabel || "Monthly Income", pad + 44, y + 120);
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = `500 22px ${fontSans}`;
+        ctx.textAlign = "right";
+        ctx.fillText(new Date().toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" }), pad + innerW - 44, y + 60);
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = `600 24px ${fontSans}`;
+        ctx.fillText(`${s.paidTeams} Paid Team${s.paidTeams !== 1 ? "s" : ""}`, pad + innerW - 44, y + 116);
+        y += 168 + 36;
+
+        // 2. KPI 2x2 GRID (Big Readable Numbers on Phone)
+        const gap = 24;
+        const halfW = (innerW - gap) / 2;
+        const boxH = 118;
+
+        const drawKpi = (x, cy, label, value, sub, valColor = ink) => {
+          drawCard(x, cy, halfW, boxH, card, cardBorder, 24);
+          ctx.textAlign = "left";
+          ctx.fillStyle = muted;
+          ctx.font = `600 20px ${fontSans}`;
+          ctx.fillText(label.toUpperCase(), x + 32, cy + 40);
+          ctx.fillStyle = valColor;
+          ctx.font = `800 38px ${fontMono}`;
+          ctx.fillText(value, x + 32, cy + 88);
+          if (sub) {
+            ctx.textAlign = "right";
+            ctx.fillStyle = muted;
+            ctx.font = `500 18px ${fontSans}`;
+            ctx.fillText(sub, x + halfW - 28, cy + 40);
+          }
+        };
+
+        drawKpi(pad, y, "Gross Sales", fmtPHP(s.totalGrossSales), null, ink);
+        drawKpi(pad + halfW + gap, y, "Total Expenses", fmtPHP(s.totalExpenses), null, isDark ? "#fbbf24" : "#b45309");
+        y += boxH + gap;
+        drawKpi(pad, y, "Paid Billed Qty", `${s.totalBilledQty.toLocaleString()} pcs`, `${s.sumTeamBilled}+${s.addQty}`, ink);
+        drawKpi(pad + halfW + gap, y, "Net Margin", `${s.marginPct.toFixed(1)}%`, null, s.netIncome < 0 ? accentRed : accentGreen);
+        y += boxH + 36;
+
+        // 3. NET INCOME HERO CARD + VISUAL RATIO BAR
+        const isNeg = s.netIncome < 0;
+        drawCard(pad, y, innerW, 160, isNeg ? (isDark ? "#4c051966" : "#fff1f2") : accentGreenBg, isNeg ? accentRed : accentGreenBorder, 26);
+        ctx.textAlign = "left";
+        ctx.fillStyle = isNeg ? accentRed : accentGreen;
+        ctx.font = `700 22px ${fontSans}`;
+        ctx.fillText("NET INCOME", pad + 40, y + 52);
+        ctx.font = `800 54px ${fontMono}`;
+        ctx.fillText(fmtPHP(s.netIncome), pad + 40, y + 114);
+
+        // Ratio bar right side
+        const barW = 280, barX = pad + innerW - 40 - barW, barY = y + 74;
+        const grossRef = Math.max(s.totalGrossSales, s.totalExpenses, 1);
+        const expFrac = Math.min(1, s.totalExpenses / grossRef);
+        ctx.fillStyle = muted;
+        ctx.font = `600 18px ${fontSans}`;
+        ctx.textAlign = "right";
+        ctx.fillText(`Expenses ${Math.round(expFrac * 100)}% of Gross`, pad + innerW - 40, y + 58);
+        roundRectPath(ctx, barX, barY, barW, 20, 10);
+        ctx.fillStyle = isDark ? "#0f172a" : "#ffffff";
+        ctx.fill();
+        if (expFrac > 0) {
+          roundRectPath(ctx, barX, barY, Math.max(16, barW * expFrac), 20, 10);
+          ctx.fillStyle = isNeg ? accentRed : "#f59e0b";
+          ctx.fill();
+        }
+        ctx.fillStyle = muted;
+        ctx.font = `500 17px ${fontSans}`;
+        ctx.fillText("Remaining = Net", pad + innerW - 40, y + 122);
+        y += 160;
+
+        // 4. OPTIONAL PARTNER SPLIT CARD
+        if (showSplit) {
+          y += 32;
+          drawCard(pad, y, innerW, 128, isDark ? "#1e293b" : "#0f172a", null, 24);
+          ctx.textAlign = "left";
+          ctx.fillStyle = "#94a3b8";
+          ctx.font = `600 22px ${fontSans}`;
+          ctx.fillText(`PARTNER SHARE (÷ ${s.splitDiv})`, pad + 40, y + 74);
+          ctx.textAlign = "right";
+          ctx.fillStyle = "#ffffff";
+          ctx.font = `800 46px ${fontMono}`;
+          ctx.fillText(fmtPHP(s.finalSplit), pad + innerW - 40, y + 78);
+          y += 128;
+        }
+
+        // 5. OPTIONAL EXPENSE BREAKDOWN
+        if (showExpenses) {
+          y += 36;
+          const cardH = 90 + expenseLines.length * 60 + 24;
+          drawCard(pad, y, innerW, cardH, card, cardBorder, 26);
+          ctx.textAlign = "left";
+          ctx.fillStyle = ink;
+          ctx.font = `800 26px ${fontSans}`;
+          ctx.fillText("EXPENSE BREAKDOWN", pad + 40, y + 58);
+
+          let ry = y + 92;
+          expenseLines.forEach((item, i) => {
+            if (i > 0) {
+              ctx.strokeStyle = divider;
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.moveTo(pad + 40, ry - 12);
+              ctx.lineTo(pad + innerW - 40, ry - 12);
+              ctx.stroke();
+            }
+            ctx.textAlign = "left";
+            ctx.fillStyle = muted;
+            ctx.font = `500 24px ${fontSans}`;
+            ctx.fillText(item.label, pad + 40, ry + 26);
+            ctx.textAlign = "right";
+            ctx.fillStyle = ink;
+            ctx.font = `700 26px ${fontMono}`;
+            ctx.fillText(fmtPHP(item.value), pad + innerW - 40, ry + 26);
+            ry += 60;
+          });
+          y += cardH;
+        }
+
+        // 6. OPTIONAL PAID TEAMS & ADDITIONALS
+        if (showTeams) {
+          y += 36;
+          const rows = paidRows.map((o) => {
+            const c = computeOrderRow(o);
+            const isInt = GARMENT_KEYS.every((k) => Math.abs(Number(o.prices[k]) || 0) < 1e-6);
+            return { name: o.team + (isInt ? " (Internal)" : ""), qty: c.billed, amount: c.total };
+          });
+          if (hasAdd) rows.push({ name: "ADDITIONALS", qty: s.addQty, amount: s.addTotal, highlight: true });
+
+          const cardH = 110 + Math.max(1, rows.length) * 56 + 24;
+          drawCard(pad, y, innerW, cardH, card, cardBorder, 26);
+
+          ctx.textAlign = "left";
+          ctx.fillStyle = ink;
+          ctx.font = `800 26px ${fontSans}`;
+          ctx.fillText("PAID ORDERS SUMMARY", pad + 40, y + 58);
+
+          ctx.fillStyle = muted;
+          ctx.font = `700 18px ${fontSans}`;
+          ctx.textAlign = "right";
+          ctx.fillText("QTY", pad + innerW - 260, y + 92);
+          ctx.fillText("AMOUNT", pad + innerW - 40, y + 92);
+
+          let ry = y + 114;
+          if (!rows.length) {
+            ctx.textAlign = "left";
+            ctx.fillStyle = muted;
+            ctx.font = `500 22px ${fontSans}`;
+            ctx.fillText("No paid orders recorded.", pad + 40, ry + 32);
+          } else {
+            rows.forEach((r, i) => {
+              if (r.highlight) {
+                roundRectPath(ctx, pad + 24, ry - 4, innerW - 48, 48, 12);
+                ctx.fillStyle = isDark ? "#713f1244" : "#fefce8";
+                ctx.fill();
+              } else if (i > 0) {
+                ctx.strokeStyle = divider;
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(pad + 40, ry - 6);
+                ctx.lineTo(pad + innerW - 40, ry - 6);
+                ctx.stroke();
+              }
+              ctx.textAlign = "left";
+              ctx.fillStyle = r.highlight ? (isDark ? "#fde047" : "#854d0e") : ink;
+              ctx.font = `${r.highlight ? 700 : 600} 23px ${fontSans}`;
+              const shortName = r.name.length > 26 ? r.name.slice(0, 25) + "…" : r.name;
+              ctx.fillText(shortName, pad + 40, ry + 28);
+
+              ctx.textAlign = "right";
+              ctx.fillStyle = muted;
+              ctx.font = `600 22px ${fontMono}`;
+              ctx.fillText(`${r.qty}`, pad + innerW - 260, ry + 28);
+
+              ctx.fillStyle = ink;
+              ctx.font = `700 23px ${fontMono}`;
+              ctx.fillText(fmtPHP(r.amount), pad + innerW - 40, ry + 28);
+              ry += 56;
+            });
+          }
+          y += cardH;
+        }
+
+        // 7. OPTIONAL UNPAID NOTE
+        if (showUnpaid && s.unpaidTeams > 0) {
+          y += 28;
+          drawCard(pad, y, innerW, 64, isDark ? "#4c051955" : "#fef2f2", isDark ? "#881337" : "#fecaca", 18);
+          ctx.textAlign = "center";
+          ctx.fillStyle = accentRed;
+          ctx.font = `600 22px ${fontSans}`;
+          ctx.fillText(`${s.unpaidTeams} unpaid team${s.unpaidTeams !== 1 ? "s" : ""} excluded from this statement`, W / 2, y + 40);
+          y += 64;
+        }
+
+        // 8. FOOTER
+        ctx.textAlign = "center";
+        ctx.fillStyle = muted;
+        ctx.font = `500 20px ${fontSans}`;
+        ctx.fillText(`Read-only summary • Generated ${new Date().toLocaleString("en-PH")}`, W / 2, y + 54);
+      }
+
+      function openShareImageModal() {
+        showModal("modal-share-image");
+        renderStatementImage();
+      }
+
+      function downloadStatementPng() {
+        const canvas = document.getElementById("statement-canvas");
+        if (!canvas) return;
+        canvas.toBlob((blob) => {
+          if (!blob) return showToast("Could not generate PNG image.", "error");
+          triggerDownload(blob, `${slugify(state.monthLabel)}_Statement.png`);
+          showToast("Downloaded portrait statement PNG!", "success");
+        }, "image/png");
+      }
+
+      function copyStatementPng() {
+        const canvas = document.getElementById("statement-canvas");
+        if (!canvas || !navigator.clipboard || !window.ClipboardItem) {
+          showToast("Copy isn't supported here — click Download PNG instead.", "warning");
+          return;
+        }
+        canvas.toBlob(async (blob) => {
+          try {
+            await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+            showToast("Copied statement image to clipboard!", "success");
+          } catch (_err) {
+            showToast("Couldn't copy directly — click Download PNG instead.", "warning");
+          }
+        }, "image/png");
+      }
+
+      // EVENTS
+      function bindEvents() {
+        document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => hideModal(b.getAttribute("data-close"))));
+        document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => switchTab(b.getAttribute("data-tab"))));
+
+        // Overflow menu
+        const moreBtn = document.getElementById("btn-more-menu"), moreMenu = document.getElementById("more-menu");
+        moreBtn.addEventListener("click", (e) => { e.stopPropagation(); moreMenu.classList.toggle("hidden"); });
+        document.addEventListener("click", () => moreMenu.classList.add("hidden"));
+        const menuAction = (id, fn) => document.getElementById(id).addEventListener("click", () => { moreMenu.classList.add("hidden"); fn(); });
+
+        menuAction("menu-undo", performUndo);
+        menuAction("menu-redo", performRedo);
+        menuAction("menu-import", () => showModal("modal-import"));
+        menuAction("menu-settings", openSettingsModal);
+        menuAction("menu-split", () => { document.getElementById("split-divisor-input").value = state.splitDivisor; showModal("modal-split"); });
+        menuAction("menu-share-image", openShareImageModal);
+        menuAction("menu-export-csv", exportCsv);
+        menuAction("menu-sample", () => { pushUndoSnapshot(); loadJuneSample(true); });
+        menuAction("menu-clear", () => {
+          openConfirm("Clear Workspace?", "Clears all active teams, additionals, materials, and expenses.\nSaved archive records will remain safe.", [
+            { label: "Cancel" },
+            { label: "Clear", className: "px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold", onClick: () => {
+              pushUndoSnapshot(); state.orders = []; state.activeRecordId = null;
+              state.additionals = { qty: 0, price: Number(state.fixedPrices.additionals), note: "Cleared" };
+              state.materials = [{ id: genId(), label: "Materials Batch 1", amount: 0 }];
+              state.electric = 0; state.gas = 0; state.wifi = 0; state.extraOtherExpenses = [];
+              renderAll(true); showToast("Workspace cleared", "info");
+            }}
+          ]);
+        });
+
+        document.getElementById("btn-open-archive").addEventListener("click", openArchiveModal);
+        document.getElementById("btn-save-archive").addEventListener("click", saveCurrentToArchive);
+        document.getElementById("btn-export-xlsx").addEventListener("click", exportFormattedXlsx);
+        document.getElementById("btn-open-import").addEventListener("click", () => showModal("modal-import"));
+        document.getElementById("btn-toggle-prices").addEventListener("click", () => document.getElementById("prices-drawer").classList.toggle("hidden"));
+        document.getElementById("btn-add-team").addEventListener("click", () => openTeamModal(null));
+        document.getElementById("btn-edit-rates").addEventListener("click", openSettingsModal);
+        document.getElementById("btn-report-image").addEventListener("click", openShareImageModal);
+        document.getElementById("btn-print-report").addEventListener("click", () => window.print());
+        document.getElementById("btn-download-png").addEventListener("click", downloadStatementPng);
+        document.getElementById("btn-copy-png").addEventListener("click", copyStatementPng);
+        ["img-opt-expenses", "img-opt-teams", "img-opt-split", "img-opt-unpaid"].forEach((id) => {
+          document.getElementById(id).addEventListener("change", renderStatementImage);
+        });
+        document.querySelectorAll(".img-theme-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            currentImgTheme = btn.getAttribute("data-img-theme");
+            document.querySelectorAll(".img-theme-btn").forEach((b) => {
+              const active = b.getAttribute("data-img-theme") === currentImgTheme;
+              b.classList.toggle("border-2", active);
+              b.classList.toggle("border-slate-900", active);
+              b.classList.toggle("border-sky-500", active && currentImgTheme === "dark");
+              b.classList.toggle("border-slate-200", !active);
+            });
+            renderStatementImage();
+          });
+        });
+        document.getElementById("btn-split-inline").addEventListener("click", () => { document.getElementById("split-divisor-input").value = state.splitDivisor; showModal("modal-split"); });
+        document.getElementById("btn-split-save").addEventListener("click", () => {
+          state.splitDivisor = Math.max(1, parseInt(document.getElementById("split-divisor-input").value, 10) || 2);
+          hideModal("modal-split"); renderAll(); showToast(`Profit split set to ÷ ${state.splitDivisor}`, "success");
+        });
+
+        document.getElementById("input-team-docx").addEventListener("change", (e) => { handleTeamDocxFile(e.target.files[0]); e.target.value = ""; });
+        document.getElementById("input-add-docx").addEventListener("change", (e) => { handleAdditionalsDocxFile(e.target.files[0]); e.target.value = ""; });
+        document.getElementById("input-add-docx-costs").addEventListener("change", (e) => { handleAdditionalsDocxFile(e.target.files[0]); e.target.value = ""; });
+        document.getElementById("input-import-json").addEventListener("change", (e) => { handleJsonImportFile(e.target.files[0]); e.target.value = ""; });
+        document.getElementById("input-import-json-modal").addEventListener("change", (e) => { handleJsonImportFile(e.target.files[0]); e.target.value = ""; });
+
+        const dz = document.getElementById("dropzone-card");
+        dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("drop-active"); });
+        dz.addEventListener("dragleave", () => dz.classList.remove("drop-active"));
+        dz.addEventListener("drop", (e) => {
+          e.preventDefault(); dz.classList.remove("drop-active");
+          const file = e.dataTransfer?.files?.[0];
+          if (!file) return;
+          const n = file.name.toLowerCase();
+          if (n.endsWith(".json")) handleJsonImportFile(file);
+          else if (n.endsWith(".docx")) n.includes("additional") ? handleAdditionalsDocxFile(file) : handleTeamDocxFile(file);
+          else showToast("Drop a .docx or .json file.", "warning");
+        });
+
+        document.getElementById("month-label-input").addEventListener("input", (e) => { state.monthLabel = e.target.value; safeSetLS(STORAGE_KEYS.activeState, getSerializableState()); });
+        document.getElementById("add-qty-input").addEventListener("input", (e) => { state.additionals.qty = Math.max(0, parseInt(e.target.value, 10) || 0); renderAll(false); });
+        document.getElementById("add-price-input").addEventListener("input", (e) => { state.additionals.price = Math.max(0, parseFloat(e.target.value) || 0); renderAll(false); });
+        document.getElementById("exp-electric").addEventListener("input", (e) => { state.electric = Math.max(0, parseFloat(e.target.value) || 0); renderAll(false); });
+        document.getElementById("exp-gas").addEventListener("input", (e) => { state.gas = Math.max(0, parseFloat(e.target.value) || 0); renderAll(false); });
+        document.getElementById("exp-wifi").addEventListener("input", (e) => { state.wifi = Math.max(0, parseFloat(e.target.value) || 0); renderAll(false); });
+
+        document.getElementById("global-tshirt-type").addEventListener("change", (e) => {
+          pushUndoSnapshot();
+          state.globalTshirtMode = e.target.value === "colored" ? "colored" : "normal";
+          const tsOpts = getTshirtOptions(state.fixedPrices);
+          const lbl = state.globalTshirtMode === "colored" ? tsOpts.colLabel : tsOpts.normLabel;
+          const p = state.globalTshirtMode === "colored" ? tsOpts.colPrice : tsOpts.normPrice;
+          for (const o of state.orders) if (o.use_default_prices) { o.prices.tshirt = p; o.tshirt_type = lbl; }
+          renderAll(true); showToast(`Default T-Shirt: ${lbl}`, "info");
+        });
+        document.getElementById("btn-apply-global-prices").addEventListener("click", () => {
+          pushUndoSnapshot();
+          for (const k of GARMENT_KEYS) {
+            const v = Math.max(0, parseFloat(document.getElementById(`gp-${k}`).value) || 0);
+            if (k === "tshirt" && state.globalTshirtMode === "colored") state.fixedPrices.colored_tshirt = v;
+            else state.fixedPrices[k] = v;
+          }
+          const tsOpts = getTshirtOptions(state.fixedPrices);
+          const lbl = state.globalTshirtMode === "colored" ? tsOpts.colLabel : tsOpts.normLabel;
+          const tsP = state.globalTshirtMode === "colored" ? tsOpts.colPrice : tsOpts.normPrice;
+          for (const o of state.orders) if (o.use_default_prices) { for (const k of GARMENT_KEYS) o.prices[k] = k === "tshirt" ? tsP : state.fixedPrices[k]; o.tshirt_type = lbl; }
+          renderAll(true); showToast("Default prices applied", "success");
+        });
+
+        document.getElementById("team-search-input").addEventListener("input", () => { renderOrdersTable(computeSummary()); if (window.lucide) lucide.createIcons(); });
+        document.getElementById("team-filter-select").addEventListener("change", () => { renderOrdersTable(computeSummary()); if (window.lucide) lucide.createIcons(); });
+
+        const tbody = document.getElementById("orders-tbody");
+        tbody.addEventListener("click", (e) => {
+          const btn = e.target.closest("[data-action]"), tr = e.target.closest("tr[data-row-id]");
+          if (btn) {
+            e.stopPropagation();
+            const id = btn.getAttribute("data-id"), act = btn.getAttribute("data-action");
+            const idx = state.orders.findIndex((o) => o.id === id);
+            if (idx < 0) return;
+            if (act === "toggle-paid") { pushUndoSnapshot(); state.orders[idx].enabled = !(state.orders[idx].enabled !== false); renderAll(); }
+            else if (act === "edit") openTeamModal(id);
+            else if (act === "duplicate") { pushUndoSnapshot(); const c = deepClone(state.orders[idx]); c.id = genId(); c.team += " (Copy)"; state.orders.splice(idx + 1, 0, c); renderAll(); showToast("Duplicated", "info"); }
+            else if (act === "delete") { pushUndoSnapshot(); state.orders.splice(idx, 1); if (state.selectedOrderId === id) state.selectedOrderId = null; renderAll(); showToast("Deleted (Undo in ⋯ menu)", "info"); }
+            return;
+          }
+          if (tr) { state.selectedOrderId = tr.getAttribute("data-row-id"); renderOrdersTable(computeSummary()); if (window.lucide) lucide.createIcons(); }
+        });
+        tbody.addEventListener("dblclick", (e) => { const tr = e.target.closest("tr[data-row-id]"); if (tr) openTeamModal(tr.getAttribute("data-row-id")); });
+
+        document.getElementById("tm-tshirt-type").addEventListener("change", (e) => {
+          const tsOpts = getTshirtOptions(state.fixedPrices);
+          if (e.target.value === "normal") document.getElementById("tm-price-tshirt").value = fmtNum(tsOpts.normPrice);
+          else if (e.target.value === "colored") document.getElementById("tm-price-tshirt").value = fmtNum(tsOpts.colPrice);
+        });
+        document.getElementById("btn-tm-reset").addEventListener("click", () => { GARMENT_KEYS.forEach((k) => { document.getElementById(`tm-price-${k}`).value = fmtNum(state.fixedPrices[k]); }); document.getElementById("tm-tshirt-type").value = "normal"; });
+        document.getElementById("btn-tm-zero").addEventListener("click", () => { GARMENT_KEYS.forEach((k) => { document.getElementById(`tm-price-${k}`).value = "0"; }); document.getElementById("tm-tshirt-type").value = "custom"; });
+        document.getElementById("btn-tm-save").addEventListener("click", () => {
+          const name = document.getElementById("tm-name").value.trim() || "UNNAMED TEAM";
+          const enabled = document.getElementById("tm-enabled").checked, apply_free_rule = document.getElementById("tm-free").checked;
+          const qtys = {}, prices = {};
+          for (const k of GARMENT_KEYS) { qtys[k] = Math.max(0, parseInt(document.getElementById(`tm-qty-${k}`).value, 10) || 0); prices[k] = Math.max(0, parseFloat(document.getElementById(`tm-price-${k}`).value) || 0); }
+          const tsOpts = getTshirtOptions(state.fixedPrices);
+          const tshirt_type = Math.abs(prices.tshirt - tsOpts.normPrice) < 1e-6 ? tsOpts.normLabel : Math.abs(prices.tshirt - tsOpts.colPrice) < 1e-6 ? tsOpts.colLabel : `Custom (₱${fmtNum(prices.tshirt)})`;
+          const use_default_prices = GARMENT_KEYS.every((k) => Math.abs(prices[k] - Number(state.fixedPrices[k])) < 1e-6);
+          pushUndoSnapshot();
+          if (editingOrderId) { const i = state.orders.findIndex((x) => x.id === editingOrderId); if (i >= 0) state.orders[i] = { ...state.orders[i], team: name, enabled, apply_free_rule, tshirt_type, qtys, prices, use_default_prices }; }
+          else state.orders.push({ id: genId(), team: name, enabled, apply_free_rule, tshirt_type, qtys, prices, use_default_prices });
+          hideModal("modal-team"); renderAll(); showToast(editingOrderId ? "Team updated" : "Team added", "success");
+        });
+
+        document.getElementById("btn-add-other").addEventListener("click", () => {
+          const name = document.getElementById("new-other-name").value.trim().toUpperCase();
+          const amt = Math.max(0, parseFloat(document.getElementById("new-other-amt").value) || 0);
+          if (!name) return showToast("Enter an expense name.", "warning");
+          pushUndoSnapshot();
+          if (name === "ELECTRIC") state.electric = amt; else if (name === "GAS") state.gas = amt; else if (name === "WIFI") state.wifi = amt;
+          else { const ex = state.extraOtherExpenses.find((e) => e.label.toUpperCase() === name); if (ex) ex.amount = amt; else state.extraOtherExpenses.push({ id: genId(), label: name, amount: amt }); }
+          document.getElementById("new-other-name").value = ""; document.getElementById("new-other-amt").value = "";
+          renderAll(true);
+        });
+        document.getElementById("custom-other-list").addEventListener("click", (e) => {
+          const b = e.target.closest("[data-del-other]"); if (!b) return;
+          pushUndoSnapshot(); state.extraOtherExpenses = state.extraOtherExpenses.filter((x) => x.id !== b.getAttribute("data-del-other")); renderAll();
+        });
+        document.getElementById("btn-add-mat").addEventListener("click", () => {
+          const label = document.getElementById("new-mat-name").value.trim() || `Materials Batch ${state.materials.length + 1}`;
+          const amount = Math.max(0, parseFloat(document.getElementById("new-mat-amt").value) || 0);
+          pushUndoSnapshot();
+          const ex = state.materials.find((m) => m.label.toLowerCase() === label.toLowerCase());
+          if (ex) ex.amount = amount; else state.materials.push({ id: genId(), label, amount });
+          document.getElementById("new-mat-name").value = ""; document.getElementById("new-mat-amt").value = "";
+          renderAll();
+        });
+        document.getElementById("materials-list").addEventListener("input", (e) => {
+          const inp = e.target.closest("[data-edit-mat]"); if (!inp) return;
+          const m = state.materials.find((x) => x.id === inp.getAttribute("data-edit-mat"));
+          if (m) { m.amount = Math.max(0, parseFloat(inp.value) || 0); const s = computeSummary(); document.getElementById("mat-total-display").textContent = fmtPHP(s.matTotal); document.getElementById("kpi-expenses").textContent = fmtPHP(s.totalExpenses); document.getElementById("kpi-net").textContent = fmtPHP(s.netIncome); document.getElementById("kpi-split").textContent = fmtPHP(s.finalSplit); safeSetLS(STORAGE_KEYS.activeState, getSerializableState()); }
+        });
+        document.getElementById("materials-list").addEventListener("click", (e) => {
+          const b = e.target.closest("[data-del-mat]"); if (!b) return;
+          pushUndoSnapshot(); state.materials = state.materials.filter((x) => x.id !== b.getAttribute("data-del-mat")); renderAll();
+        });
+
+        document.getElementById("btn-settings-reset").addEventListener("click", () => {
+          Object.keys(DEFAULT_FIXED_PRICES).forEach((k) => { const el = document.getElementById(`sp-${k}`); if (el) el.value = fmtNum(DEFAULT_FIXED_PRICES[k]); });
+          Object.keys(DEFAULT_RATES).forEach((k) => { if (k === "artist_zero_when_empty") return; const el = document.getElementById(`sr-${k}`); if (el) el.value = fmtNum(DEFAULT_RATES[k]); });
+          document.getElementById("sr-artist-zero-empty").checked = true;
+        });
+        document.getElementById("btn-settings-save").addEventListener("click", () => {
+          const np = {}, nr = {};
+          for (const k of Object.keys(DEFAULT_FIXED_PRICES)) { const v = parseFloat(document.getElementById(`sp-${k}`).value); if (!Number.isFinite(v) || v < 0) return showToast(`Invalid price for ${k}.`, "error"); np[k] = v; }
+          for (const k of Object.keys(DEFAULT_RATES)) {
+            if (k === "artist_zero_when_empty") { nr[k] = Boolean(document.getElementById("sr-artist-zero-empty").checked); continue; }
+            const v = parseFloat(document.getElementById(`sr-${k}`).value); if (!Number.isFinite(v) || v < 0 || (k === "artist_div" && v <= 0)) return showToast(`Invalid rate for ${k}.`, "error"); nr[k] = v;
+          }
+          pushUndoSnapshot(); state.fixedPrices = np; state.rates = nr;
+          safeSetLS(STORAGE_KEYS.settings, { fixedPrices: np, rates: nr });
+          if (document.getElementById("settings-apply-loaded").checked) {
+            state.additionals.price = np.additionals;
+            const tsOpts = getTshirtOptions(np);
+            for (const o of state.orders) {
+              if (GARMENT_KEYS.every((k) => Math.abs(Number(o.prices[k]) || 0) < 1e-6)) continue;
+              const isCol = String(o.tshirt_type || "").toLowerCase().includes("colored");
+              if (o.use_default_prices || isCol) { for (const k of GARMENT_KEYS) o.prices[k] = np[k]; o.prices.tshirt = isCol ? tsOpts.colPrice : tsOpts.normPrice; o.tshirt_type = isCol ? tsOpts.colLabel : tsOpts.normLabel; }
+            }
+          }
+          hideModal("modal-settings"); renderAll(true); showToast("Settings saved", "success");
+        });
+
+        document.getElementById("arch-year-filter").addEventListener("change", populateArchiveMonths);
+        document.getElementById("arch-month-filter").addEventListener("change", renderArchiveTable);
+        document.getElementById("btn-export-all-json").addEventListener("click", () => {
+          triggerDownload(new Blob([JSON.stringify(archive, null, 2)], { type: "application/json" }), "Monthly_Income_Archive_Backup.json");
+          showToast(`Backed up ${archive.length} record(s)`, "success");
+        });
+        document.getElementById("archive-tbody").addEventListener("click", (e) => {
+          const lb = e.target.closest("[data-arch-load]"), dl = e.target.closest("[data-arch-dl]"), del = e.target.closest("[data-arch-del]");
+          if (lb) { const rec = archive.find((r) => r.id === lb.getAttribute("data-arch-load")); if (rec) { pushUndoSnapshot(); applyLoadedState(rec.data, rec.id); hideModal("modal-archive"); showToast(`Loaded "${rec.label}"`, "success"); } }
+          else if (dl) { const rec = archive.find((r) => r.id === dl.getAttribute("data-arch-dl")); if (rec) triggerDownload(new Blob([JSON.stringify(rec.data, null, 2)], { type: "application/json" }), `${slugify(rec.label)}.json`); }
+          else if (del) {
+            const rec = archive.find((r) => r.id === del.getAttribute("data-arch-del")); if (!rec) return;
+            openConfirm("Delete Record?", `Remove "${rec.label}" from your archive?`, [{ label: "Cancel" }, { label: "Delete", className: "px-3.5 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold", onClick: () => { archive = archive.filter((r) => r.id !== rec.id); safeSetLS(STORAGE_KEYS.archive, archive); populateArchiveMonths(); document.getElementById("archive-count-badge").textContent = String(archive.length); showToast("Deleted", "info"); } }]);
+          }
+        });
+
+        document.addEventListener("keydown", (e) => {
+          const inInput = ["input", "textarea", "select"].includes((e.target.tagName || "").toLowerCase());
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveCurrentToArchive(); }
+          else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "o") { e.preventDefault(); openArchiveModal(); }
+          else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !inInput) { e.preventDefault(); performUndo(); }
+          else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y" && !inInput) { e.preventDefault(); performRedo(); }
+          else if (e.code === "Space" && !inInput && state.selectedOrderId) {
+            const i = state.orders.findIndex((o) => o.id === state.selectedOrderId);
+            if (i >= 0) { e.preventDefault(); pushUndoSnapshot(); state.orders[i].enabled = !(state.orders[i].enabled !== false); renderAll(); }
+          }
+        });
+      }
+
+      function init() {
+        bindEvents();
+        const savedActive = safeGetLS(STORAGE_KEYS.activeState, null);
+        if (savedActive && Array.isArray(savedActive.orders) && savedActive.orders.length > 0) applyLoadedState(savedActive, null, true);
+        else renderAll(true);
+        updateUndoButtons();
+      }
+      document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", init) : init();
+    })();
+  </script>
+</body>
+</html>

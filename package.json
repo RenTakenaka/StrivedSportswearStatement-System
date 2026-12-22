@@ -1,0 +1,11 @@
+{
+  "name": "monthly-income-processor",
+  "version": "5.0.0",
+  "private": true,
+  "description": "Browser-based monthly income processor with .docx auto-import, Year/Month archive, live Excel export, analytics, and boss portrait statement PNG export.",
+  "scripts": {
+    "dev": "npx serve . -l 3000",
+    "start": "npx serve . -l 3000",
+    "build": "echo Static site ready \u2014 no build step required."
+  }
+}
